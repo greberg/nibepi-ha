@@ -71,6 +71,9 @@ CONSTRUCTION_WH_PER_K_M2 = {"light": 60.0, "medium": 90.0, "heavy": 130.0}
 DEFAULT_CAPACITY_WH_PER_K_M2 = 75.0
 INTERNAL_GAINS_W_PER_M2 = 4.0
 SOLAR_GAIN_W_PER_M2 = 12.0
+# The most the logged supply may run above the emitter's mean water, °C
+# (d's lower bound).
+SUPPLY_GAP_K = 5.0
 FLOOR_FACTOR = {1.0: 1.10, 1.5: 1.0, 2.0: 0.92, 3.0: 0.88}
 SENSOR_MARGIN = {1.0: 0.0, 1.5: 0.1, 2.0: 0.2, 3.0: 0.3}
 EMITTER_FLOOR = "floor"
@@ -171,7 +174,11 @@ def house_prior(profile: HouseProfile, curve: HeatCurve = HeatCurve()) -> HouseP
         a=rng(model.a),
         b=rng(model.b),
         c=(0.0, max(0.05, model.c * 6.0)),
-        d=(-0.5 * model.d, model.d * 4.0 + 0.02),
+        # d also takes what the model cannot tell from the gains: the logged
+        # supply BT2 running above the water's mean in the emitter (the
+        # return is colder), b x that gap. A floor house with BT2 ~4 °C
+        # above the slab pinned d at -d/2 (29 Nov).
+        d=(-0.5 * model.d - rng(model.b)[1] * SUPPLY_GAP_K, model.d * 4.0 + 0.02),
         time_constant_h=(tau / (spread * spread * 2.0), tau * spread * spread * 2.0),
     )
     return HousePrior(ua, capacity, gains, solar, emitter, dut, margin, uncertainty, model, bounds)
