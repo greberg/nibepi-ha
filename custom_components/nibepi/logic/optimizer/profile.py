@@ -24,7 +24,9 @@ deliberately middle-of-the-road; see docs/optimizer.md):
   (timber with masonry/slab parts) 90, heavy (concrete/brick) 130. Unknown:
   75 (Swedish houses are mostly timber, often with a concrete slab).
 - Internal gains 4 W/m² (people, appliances, lighting; BBR-style figure).
-- Useful solar gain at solar proxy 1 (clear sky, sun high): 6 W/m².
+- Useful solar gain at solar proxy 1 (clear sky, sun through the windows
+  at its strongest): 12 W/m² of floor (about 15 % glass, half of it in
+  the sun, g 0.5; 6 W/m² with the roof-shaped proxy before 0.18.0).
 - Design outdoor temperature (DUT) from latitude and elevation, roughly
   the Swedish DVUT table: -16 °C at 56° N (Malmö), -19 at 59.3° (Stockholm),
   -23 at 64° (Umeå), -27 at 68° (Kiruna); -0.6 °C per 100 m elevation.
@@ -68,7 +70,7 @@ DEFAULT_LOSS_W_PER_K_M2 = 0.85
 CONSTRUCTION_WH_PER_K_M2 = {"light": 60.0, "medium": 90.0, "heavy": 130.0}
 DEFAULT_CAPACITY_WH_PER_K_M2 = 75.0
 INTERNAL_GAINS_W_PER_M2 = 4.0
-SOLAR_GAIN_W_PER_M2 = 6.0
+SOLAR_GAIN_W_PER_M2 = 12.0
 FLOOR_FACTOR = {1.0: 1.10, 1.5: 1.0, 2.0: 0.92, 3.0: 0.88}
 SENSOR_MARGIN = {1.0: 0.0, 1.5: 0.1, 2.0: 0.2, 3.0: 0.3}
 EMITTER_FLOOR = "floor"

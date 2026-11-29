@@ -73,6 +73,7 @@ from .optimizer.planner import (
     plan_heating,
 )
 from .optimizer.profile import HousePrior, HouseProfile, house_prior
+from .optimizer.solar import PROXY_VERSION
 from .optimizer.tank import (
     HotWaterPlan,
     PinnedCharge,
@@ -135,12 +136,15 @@ def house_fit_dict(fit: HouseFit) -> Dict[str, Any]:
         "bt3": fit.details.get("bt3"),
         "pinned": fit.details.get("pinned") or None,
         "neutral_check": fit.details.get("neutral_check"),
+        "solar_proxy": PROXY_VERSION,
     }
 
 
 def house_fit_from(data: Any, prior: HouseModel) -> HouseFit:
     """A stored fit, or the prior (not ok) when there is none or it is broken.
 
+    A fit made with another sun proxy (``solar_proxy``, before 0.18.0)
+    gives the prior until the next fit: its ``c`` has another scale.
     A fit stored before the emitter lag existed (0.2.0) keeps its a..d and
     takes the prior's lag until the next fit; so does one stored for
     another emitter type (lagged vs one node). One from before BT3 was
@@ -148,6 +152,9 @@ def house_fit_from(data: Any, prior: HouseModel) -> HouseFit:
     """
     if not isinstance(data, Mapping):
         return HouseFit(prior, False, "not fitted yet")
+    if data.get("ok") and data.get("solar_proxy") != PROXY_VERSION:
+        # Its ``c`` belongs to another sun shape (logic/optimizer/solar.py).
+        return HouseFit(prior, False, "fitted with the old sun shape; refitting")
     try:
         ok = bool(data.get("ok"))
         tau_f, tau_d = prior.tau_f, prior.tau_d

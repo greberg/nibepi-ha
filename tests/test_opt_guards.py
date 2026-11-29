@@ -184,13 +184,16 @@ class GuardTest(unittest.TestCase):
 
 class StoredFitTest(unittest.TestCase):
     def test_a_stored_medium_fit_on_its_bounds_is_low_at_load(self) -> None:
-        from logic.optimizer.profile import HouseProfile
+        from logic.optimizer.heatcurve import HeatCurve
+        from logic.optimizer.profile import HouseProfile, house_prior
         from logic.optrun import SystemSetup, models_for
 
         profile = HouseProfile(196, 1, 21.0, "2011_later", "heavy", 1, "floor", 55.408, 12.951, 2)
+        bounds = house_prior(profile, HeatCurve(curve=6)).bounds
         stored = {"systems": {"s1": {"house": {
             "ok": True, "reason": "ok", "level": "medium", "confidence": 0.554, "a": 0.01125, "b": 0.02305,
-            "c": 0.27692307692307694, "d": -0.015384615384615385, "tau_f": 3.0, "tau_d": 9.0,
+            "c": bounds.c[1], "d": bounds.d[0], "tau_f": 3.0, "tau_d": 9.0,
+            "solar_proxy": 2,
         }}}}
         models = models_for(SystemSetup("s1", profile, 6.0), stored)
         self.assertEqual(models.fit.level, "low")

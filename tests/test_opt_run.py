@@ -259,8 +259,15 @@ class FloorFitTest(unittest.TestCase):
 
     def test_old_fit_takes_the_prior_lag(self) -> None:
         prior = HouseModel(0.01, 0.02, 0.0, 0.0, 3.0, 9.0)
-        fit = house_fit_from({"ok": True, "a": 0.012, "b": 0.025, "c": 0.0, "d": 0.05}, prior)
+        fit = house_fit_from({"ok": True, "a": 0.012, "b": 0.025, "c": 0.0, "d": 0.05, "solar_proxy": 2}, prior)
         self.assertEqual((fit.model.a, fit.model.tau_f, fit.model.tau_d), (0.012, 3.0, 9.0))
+
+    def test_a_fit_with_the_old_sun_shape_gives_the_prior(self) -> None:
+        # Its c belongs to sin(elevation), not the window shape (29 Nov).
+        prior = HouseModel(0.01, 0.02, 0.09, 0.0, 3.0, 9.0)
+        fit = house_fit_from({"ok": True, "a": 0.012, "b": 0.025, "c": 0.2769, "d": 0.05}, prior)
+        self.assertFalse(fit.ok)
+        self.assertIs(fit.model, prior)
 
 
 if __name__ == "__main__":

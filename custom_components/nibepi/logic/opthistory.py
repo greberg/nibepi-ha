@@ -66,6 +66,7 @@ SHARED_COLUMNS = (
     "heat_kwh",  # heat meter, heating 44300 (counter)
     "hw_kwh",  # heat meter, hot water 44298 (counter)
     "meter_kwh",  # the user's meter, kWh in the bin
+    "cloud",  # cloud cover 0..1 from the weather entity's condition (solar.cloud_from_condition)
 )
 SYSTEM_COLUMNS = ("t_in", "supply", "offset")
 COUNTERS = frozenset({"heat_kwh", "hw_kwh"})
@@ -547,8 +548,10 @@ def house_samples(
 ) -> List[HouseSample]:
     """``HouseSample``s from the bins that have indoor, outdoor and supply.
 
-    The solar proxy uses the sun position with an average cloud cover:
-    the weather of past days is not kept. BT3, the circulation pump and
+    The solar proxy uses the sun position with the bin's cloud cover
+    (``cloud``, logged from the weather entity's condition since 0.18.0),
+    else an average one. Without it the sun is the same bump every day
+    and the fit cannot tell it from other daytime gains. BT3, the circulation pump and
     the compressor frequency are passed on where logged (None otherwise,
     e.g. in history from before 0.2.2), the hot water share as 0 when
     unknown. BT3 and the pump are the heat pump's, so only system 1 gets
@@ -564,7 +567,7 @@ def house_samples(
         mid = datetime.fromtimestamp(start + step / 2, timezone.utc)
         solar = 0.0
         if latitude is not None and longitude is not None:
-            solar = solar_proxy(mid, latitude, longitude, DEFAULT_CLOUD)
+            solar = solar_proxy(mid, latitude, longitude, row.get("cloud", DEFAULT_CLOUD))
         out.append(
             HouseSample(
                 datetime.fromtimestamp(start, timezone.utc), row[t_in_key], row["t_out"], row[supply_key], solar,

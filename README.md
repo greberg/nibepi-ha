@@ -596,6 +596,16 @@ price and indoor components give some movement, often too little: a
 house where the rules hold -1 day after day never learns, and the
 optimiser never steers.
 
+**The sun** in the house model is the sun through the windows: a clear
+sky gives about as much in November as in June, because the low winter
+sun shines straight in (the proxy until 0.17 was the sun on a roof and
+forced the solar gain to its maximum in winter). Each day's cloud cover
+comes from the weather entity's condition, logged every minute and
+imported from its recorder history, so a sunny day and a grey one differ;
+without it every day gets an average sky and the sun can't be told from
+other daytime gains. A fit made with the old shape is not used: the
+models take the prior until the next fit (10 minutes after start).
+
 **A meter that counted wrong**: a pulse meter set to the wrong pulses
 per kWh (a Sparsnäs at 1000 imp/kWh on a 400 imp/kWh meter) reports a
 fixed fraction of the energy until it is fixed, and so does the

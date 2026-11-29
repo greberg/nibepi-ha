@@ -1,10 +1,21 @@
 """Solar gain proxy: sun elevation from Home Assistant's location, dimmed by clouds.
 
-``solar_proxy`` is 0 at night and up to 1 with a clear sky and the sun
-overhead: ``sin(elevation) * (1 - 0.75 * cloud^3.4)`` (Kasten-Czeplak
-cloud attenuation). The house model's ``c`` scales it to °C/h, so only its
+``solar_proxy`` is 0 at night and up to 1 with a clear sky: the sun
+through the windows, which are vertical. A low sun shines straight in, so
+the shape is the clear-sky beam (Meinel: ``0.7 ** (AM ** 0.678)``, air
+mass ``1 / sin(elevation)``) on vertical glass (``cos(elevation)``, the
+windows' directions averaged out) plus a little diffuse light
+(``0.1 sin(elevation)``), scaled to 1 at its maximum (about 30°
+elevation), times ``1 - 0.75 * cloud^3.4`` (Kasten-Czeplak cloud
+attenuation). The house model's ``c`` scales it to °C/h, so only its
 shape matters. Sun position uses the low-precision almanac formulas
 (≈ 0.5° accuracy), plenty for this.
+
+Version 1 (until 0.18.0) was ``sin(elevation)``, the sun on a roof: in
+November in southern Sweden it peaked at 0.23 against 0.85 in June,
+while the sun through a window is nearly as strong in winter. The fit
+had to blow ``c`` up 3-4 times in winter and pinned it at its maximum
+(29 Nov). ``PROXY_VERSION`` marks which shape a stored fit used.
 
 Cloud cover comes from the HA weather condition of the nearest forecast
 point (``CONDITION_CLOUD``); unknown conditions count as 0.6.
@@ -60,6 +71,19 @@ def cloud_from_condition(condition: Optional[str]) -> float:
     return CONDITION_CLOUD.get(condition.lower(), DEFAULT_CLOUD)
 
 
+PROXY_VERSION = 2
+_WINDOW_MAX = 0.54446  # max of the unscaled window shape, at about 30°
+
+
+def window_shape(elevation: float) -> float:
+    """Clear-sky sun through vertical windows, 0..1, at ``elevation`` degrees."""
+    if elevation <= 0:
+        return 0.0
+    s = math.sin(math.radians(elevation))
+    beam = 0.7 ** ((1.0 / max(s, 0.02)) ** 0.678)
+    return (beam * math.cos(math.radians(elevation)) + 0.1 * s) / _WINDOW_MAX
+
+
 def solar_proxy(
     when: datetime, latitude: float, longitude: float, cloud: float = DEFAULT_CLOUD
 ) -> float:
@@ -67,4 +91,4 @@ def solar_proxy(
     if elevation <= 0:
         return 0.0
     cloud = max(0.0, min(1.0, cloud))
-    return math.sin(math.radians(elevation)) * (1.0 - 0.75 * cloud ** 3.4)
+    return window_shape(elevation) * (1.0 - 0.75 * cloud ** 3.4)

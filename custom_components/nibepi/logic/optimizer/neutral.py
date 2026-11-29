@@ -93,8 +93,9 @@ def check_neutral(
         solar = 0.0
         if latitude is not None and longitude is not None:
             solar = sum(
-                solar_proxy(datetime.fromtimestamp(t + STEP_S / 2, timezone.utc), latitude, longitude, DEFAULT_CLOUD)
-                for t, _ in day
+                solar_proxy(datetime.fromtimestamp(t + STEP_S / 2, timezone.utc), latitude, longitude,
+                            v.get("cloud", DEFAULT_CLOUD))
+                for t, v in day
             ) / n
         model_sum += model_neutral(house, curve, t_in, t_out, solar)
         actual_sum += offset

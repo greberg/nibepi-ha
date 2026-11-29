@@ -52,6 +52,7 @@ from .const import (
     OPT_STORE_SAVE_DELAY,
     OPT_STORE_SAVE_EVERY,
     OPT_STORE_VERSION,
+    OPT_WEATHER_ENTITY,
     REG_ADDITION_POWER,
     REG_ADDITION_STEPS,
     REG_BRINE_IN,
@@ -126,6 +127,7 @@ from .logic.optrun import (
     scale_prices,
     should_replan,
 )
+from .logic.optimizer.solar import CONDITION_CLOUD
 from .logic.fireplace import FAN_STATES, running_threshold, without_fires
 from .logic.power import PowerNow, meter_watts, power_now
 from .logic.optwatch import ForecastWatch
@@ -459,6 +461,15 @@ class OptimizerRuntime:
         assert reading is not None
         return float(reading.value)
 
+    def _cloud_now(self) -> Optional[float]:
+        """Cloud cover 0..1 from the weather entity's condition, for the
+        house fit's sun (logic/optimizer/solar.py); None without one."""
+        entity_id = self.rt.opt(OPT_WEATHER_ENTITY)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None or state.state not in CONDITION_CLOUD:
+            return None
+        return CONDITION_CLOUD[state.state]
+
     def _meter_setup(self) -> None:
         """The meter entity and its kind, from the options and its state."""
         entity_id = self.rt.opt(OPT_METER_ENTITY) or None
@@ -526,6 +537,7 @@ class OptimizerRuntime:
             values[column("t_in", system)] = self._fresh(rt._indoor_reading(sys), now, timeout)
             values[column("supply", system)] = self._fresh(readings.get(sys.registers["supply"]), now)
             values[column("offset", system)] = self._fresh(readings.get(sys.registers["offset"]), now)
+        values["cloud"] = self._cloud_now()
         self._sample_meter(now)
         done = self.acc.add(now.timestamp(), values)
         if done is None:
@@ -669,6 +681,10 @@ class OptimizerRuntime:
         if self.meter_entity:
             problem = self.meter_problem if self.meter_config is None else None
             items.append(ImportItem("meter_kwh", self.meter_entity, "meter", None, problem))
+        weather = self.rt.opt(OPT_WEATHER_ENTITY)
+        if weather:
+            # The condition's history: cloud cover of past days for the sun.
+            items.append(ImportItem("cloud", weather, "mean", None, None, (), dict(CONDITION_CLOUD)))
         return items
 
     async def async_bootstrap(self) -> None:
