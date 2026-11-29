@@ -154,7 +154,7 @@ def house_fit_from(data: Any, prior: HouseModel) -> HouseFit:
         return HouseFit(prior, False, "not fitted yet")
     if data.get("ok") and data.get("solar_proxy") != PROXY_VERSION:
         # Its ``c`` belongs to another sun shape (logic/optimizer/solar.py).
-        return HouseFit(prior, False, "fitted with the old sun shape; refitting")
+        return HouseFit(prior, False, msg("fit.old_sun"))
     try:
         ok = bool(data.get("ok"))
         tau_f, tau_d = prior.tau_f, prior.tau_d

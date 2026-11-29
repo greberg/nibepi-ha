@@ -159,6 +159,7 @@ FIT_DELAY_S = 600  # first fit after start (after the history import)
 FIT_TIME = (3, 15)  # nightly, local time
 DEFAULT_TARGET = 21.0
 PLAN_MINUTES = (0, 15, 30, 45)
+FIRST_PLAN_DELAY_S = 90
 PLAN_MAX_AGE = timedelta(minutes=40)  # an older plan does not steer
 FIRST_PLAN_AFTER = timedelta(seconds=150)  # register values are in by then
 FORECAST_MAX_AGE = timedelta(hours=6)
@@ -320,6 +321,10 @@ class OptimizerRuntime:
     def _started(self, _hass: Any) -> None:
         self._unsubs.append(async_call_later(self.hass, BOOTSTRAP_DELAY_S, self._bootstrap_cb))
         self._unsubs.append(async_call_later(self.hass, FIT_DELAY_S, self._fit_cb))
+        # The first plan once the pump's values and the prices are in, not at
+        # the next quarter: until then the hot water optimiser holds the tank
+        # ("waiting for the plan").
+        self._unsubs.append(async_call_later(self.hass, FIRST_PLAN_DELAY_S, self._plan_cb))
 
     async def async_stop(self) -> None:
         while self._unsubs:
@@ -834,6 +839,7 @@ class OptimizerRuntime:
             self.fits = fits
             self.fit_error = None
             self.refresh_models()
+            self.request_plan()  # plan with the new models now
             for system, models in self.models.items():
                 fit = models.fit
                 _LOGGER.info(

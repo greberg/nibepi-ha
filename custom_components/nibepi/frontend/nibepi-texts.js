@@ -84,6 +84,7 @@ export const TEXTS = {
   "gate.optimiser": ["optimiser", "optimeraren styr"],
   "gate.floor": ["below comfort floor {floor:.1f} °C: heating", "under komfortgolvet {floor:.1f} °C: värmer"],
   "gate.not_fitted": ["house model not fitted ({why})", "husmodellen är inte inlärd ({why})"],
+  "fit.old_sun": ["fitted with the old sun shape; refitting", "inlärd med den gamla solmodellen; lär om"],
   "gate.no_data": ["no data", "ingen data"],
   "gate.low_confidence": ["model confidence {level} ({confidence:.2f}) below {min_level}", "modellens säkerhet är {level} ({confidence:.2f}), lägre än {min_level}"],
   "gate.pinned": ["house model at its limits ({params}): the data did not decide it", "husmodellen ligger på sina gränser ({params}): datan avgjorde den inte"],
