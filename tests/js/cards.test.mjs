@@ -635,3 +635,12 @@ test("pump card: power, compressor, a blocked addition and the counters", () => 
 test("savings card shows the power now", () => {
   assert.match(render("nibepi-savings-card", {}).html, /Power now/);
 });
+
+test("fire chip: an afterglow can be ended", () => {
+  const hass = makeHass();
+  hass.states["switch.fire"] = { entity_id: "switch.fire", state: "off", attributes: { phase: "afterglow", baseline: { s1: 20.6 } } };
+  hass.states["binary_sensor.nibe_gateway"].attributes.entities.fireplace = "switch.fire";
+  const { html } = render("nibepi-climate-card", { system: "s1" }, hass);
+  assert.match(html, /data-fireend="fireplace"/);
+  assert.match(html, /End afterglow/);
+});

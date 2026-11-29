@@ -377,9 +377,14 @@ class NibePiCard extends HTMLElement {
     else if (a.phase === "afterglow") text = this.t("fire.afterglow");
     const base = a.baseline && typeof a.baseline === "object" ? toNumber(a.baseline[this.system] ?? Object.values(a.baseline)[0]) : null;
     const held = a.phase && a.phase !== "off" && base !== null ? ` <span class="muted small">${esc(this.t("fire.held", { value: this.n(base) }))}</span>` : "";
+    // In the afterglow the chip means another log; a second chip ends it.
+    const end =
+      a.phase === "afterglow" && !isMissing(s)
+        ? `<button class="chip" data-fireend="fireplace" title="${esc(this.t("fire.end_title"))}"><ha-icon icon="mdi:close"></ha-icon>${esc(this.t("fire.end"))}</button>`
+        : "";
     return `<div class="chips"><button class="chip toggle ${burning ? "on" : ""}" ${isMissing(s) ? "disabled" : ""} data-toggle="fireplace" title="${esc(
       this.t(burning ? "fire.tap_end" : "fire.tap_start"),
-    )}"><ha-icon icon="${burning ? "mdi:fireplace" : "mdi:fireplace-off"}"></ha-icon>${esc(text)}</button>${held}</div>`;
+    )}"><ha-icon icon="${burning ? "mdi:fireplace" : "mdi:fireplace-off"}"></ha-icon>${esc(text)}</button>${end}${held}</div>`;
   }
 
   alertList(alerts) {
@@ -394,9 +399,12 @@ class NibePiCard extends HTMLElement {
   }
 
   _onClick(ev) {
-    const target = ev.composedPath().find((el) => el.dataset && (el.dataset.more || el.dataset.select || el.dataset.toggle));
+    const target = ev.composedPath().find((el) => el.dataset && (el.dataset.more || el.dataset.select || el.dataset.toggle || el.dataset.fireend));
     if (!target) return;
-    if (target.dataset.toggle) {
+    if (target.dataset.fireend) {
+      const s = this.st(target.dataset.fireend);
+      if (s) this._hass.callService("switch", "turn_off", { entity_id: s.entity_id || this._ids[target.dataset.fireend] });
+    } else if (target.dataset.toggle) {
       this._toggle(target.dataset.toggle);
     } else if (target.dataset.select) {
       this._select(target.dataset.select, target.dataset.option);

@@ -133,9 +133,13 @@ class Fireplace:
         self.burn_until = now + timedelta(hours=hours)
 
     def turn_off(self, now: datetime) -> None:
-        """The switch off: the fire is out; the afterglow runs."""
+        """The switch off: the fire is out, the afterglow runs. Off again
+        during the afterglow ends it: the room is not warm from a fire
+        (a wrong detection, or a long-lit stove whose room stays warm)."""
         if self.phase == BURNING:
             self._glow(now)
+        elif self.phase == AFTERGLOW:
+            self._end(now)
 
     def _glow(self, now: datetime) -> None:
         self.phase = AFTERGLOW

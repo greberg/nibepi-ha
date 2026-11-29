@@ -180,6 +180,19 @@ class FanTest(unittest.TestCase):
         self.assertEqual(len(found), 1)  # no temperature detection inside the fan's history
 
 
+class EndAfterglowTest(unittest.TestCase):
+    def test_off_during_the_afterglow_ends_it(self) -> None:
+        fire = Fireplace()
+        feed(fire, T0, [21.0])
+        fire.turn_on(T0)
+        feed(fire, T0 + MIN, [22.0, 22.5])
+        fire.turn_off(T0 + timedelta(hours=1))
+        self.assertEqual(fire.phase, AFTERGLOW)
+        fire.turn_off(T0 + timedelta(hours=1, minutes=5))
+        self.assertEqual(fire.phase, OFF)
+        self.assertEqual(fire.effective("s1", 22.0), 22.0)
+
+
 class FanSignalTest(unittest.TestCase):
     def test_number_sensors_need_a_real_value(self) -> None:
         # The flue temperature of a cold stove, a fan controller on standby.

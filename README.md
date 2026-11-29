@@ -739,7 +739,9 @@ after the room stopped rising. Fire hours are left out of the house
 model's history, also fires detected in the history from before. The
 learning steps pause during a fire. The switch's attributes show the
 phase (burning/afterglow), whether it was detected, the temperature held
-and the number of fires in the last 30 days.
+and the number of fires in the last 30 days. Turning the switch off during
+the afterglow ends it (the chip shows *End afterglow*): for a room that is
+warm for another reason, or a wrong detection.
 
 With a **flue gas fan** (rökgasfläkt) entity (*Flue gas fan* in the house
 step: a binary sensor, switch, input boolean or fan that is on while the
