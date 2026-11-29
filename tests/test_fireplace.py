@@ -17,6 +17,7 @@ from logic.fireplace import (
     detect_spans,
     fan_spans,
     fan_state,
+    running_threshold,
     without_fires,
 )
 
@@ -177,6 +178,31 @@ class FanTest(unittest.TestCase):
         self.assertGreater(dropped[-1], base + int(9000))  # the afterglow after the fan stopped
         self.assertIn("s1_t_in", cleaned[base + (len(values) - 1) * 600])
         self.assertEqual(len(found), 1)  # no temperature detection inside the fan's history
+
+
+class FanSignalTest(unittest.TestCase):
+    def test_number_sensors_need_a_real_value(self) -> None:
+        # The flue temperature of a cold stove, a fan controller on standby.
+        self.assertFalse(fan_state("21.5", running_threshold("°C", "temperature")))
+        self.assertTrue(fan_state("85", running_threshold("°C", "temperature")))
+        self.assertFalse(fan_state("2.1", running_threshold("W", "power")))
+        self.assertTrue(fan_state("31", running_threshold("W", "power")))
+        self.assertTrue(fan_state("40", running_threshold("%", None)))
+        self.assertFalse(fan_state("0", running_threshold("%", None)))
+
+    def test_a_fan_running_for_half_a_day_is_not_trusted(self) -> None:
+        fire = Fireplace()
+        fire.update(T0, {"s1": 21.0}, fan=True)
+        self.assertEqual((fire.phase, fire.source), (BURNING, FAN))
+        fire.update(T0 + timedelta(hours=12), {"s1": 21.0}, fan=True)
+        self.assertTrue(fire.fan_stuck)
+        self.assertEqual(fire.phase, OFF)  # the room was never warmer: no afterglow either
+        fire.update(T0 + timedelta(hours=13), {"s1": 21.0}, fan=True)
+        self.assertEqual(fire.phase, OFF)  # still ignored
+        fire.update(T0 + timedelta(hours=14), {"s1": 21.0}, fan=False)
+        self.assertFalse(fire.fan_stuck)
+        fire.update(T0 + timedelta(hours=15), {"s1": 21.0}, fan=True)
+        self.assertEqual(fire.phase, BURNING)  # trusted again
 
 
 if __name__ == "__main__":

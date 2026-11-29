@@ -743,11 +743,15 @@ and the number of fires in the last 30 days.
 
 With a **flue gas fan** (rökgasfläkt) entity (*Flue gas fan* in the house
 step: a binary sensor, switch, input boolean or fan that is on while the
-fan runs, or a sensor above 0, e.g. its power), the fan replaces the
+fan runs, or a sensor: a flue temperature above 50 °C, a fan power above
+5 W, or another number such as its speed above 0), the fan replaces the
 temperature detection: the fire burns while the fan runs. The fan cycles
 with the fire, so a stop shorter than 45 minutes is the same fire; after
 a longer one the afterglow runs as above, from when the fan stopped. An
-unknown or unavailable fan state falls back to the detection (when on).
+unknown or unavailable fan state falls back to the detection (when on),
+and so does a fan that has reported running for 12 h straight (a wrong
+or stuck signal; the switch's attributes show `fan_stuck`) until it
+reports stopped.
 Before each fit, the fan's recorded history marks the fires, each
 extended by its afterglow in the indoor series (until the room is back
 within 0.2 °C of the value before, at most 8 h); the temperature

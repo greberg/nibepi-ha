@@ -101,7 +101,7 @@
           "optimizer_min_level": "Med värmestrategin 'Optimerare' styr dess plan bara när husmodellen har minst denna säkerhet; annars styr reglerna (inomhus, elpris, prognos).",
           "optimizer_learning_steps": "Så länge husmodellen är under den säkerheten stegas kurvjusteringen +2/-2 några timmar på natten (inom komfortintervallet) så att modellen lär sig hur huset reagerar.",
           "fireplace_detect": "En brasa nära inomhusgivaren får huset att se varmt ut. Med detta på räknas ett rum som stiger 0,5 °C inom 30 minuter som en brasa, precis som med Brasa-knappen: inomhustemperaturen från före brasan används för styrningen tills rummet är tillbaka, och de timmarna lämnas utanför husmodellens inlärning. Stäng av om sol på givaren utlöser den.",
-          "fireplace_entity": "Valfritt: en entitet som är på (eller över 0) när rökgasfläkten går. Den ersätter då upptäckten ovan: brasan räknas medan fläkten går, ett stopp kortare än 45 minuter är samma brasa, och efteråt räknas efterglöden som vanligt. Före varje inlärning markerar fläktens historik brasans timmar (med efterglöd), som lämnas utanför husmodellens inlärning."
+          "fireplace_entity": "Valfritt: rökgasfläkten. En entitet som är på när fläkten går, eller en sensor: rökgastemperatur över 50 °C, fläkteffekt över 5 W, eller ett annat tal (t.ex. varvtal) över 0. Den ersätter då upptäckten ovan: brasan räknas medan fläkten går, ett stopp kortare än 45 minuter är samma brasa, och efteråt räknas efterglöden som vanligt. En fläkt som rapporterats igång i 12 timmar i sträck ignoreras tills den stannar. Före varje inlärning markerar fläktens historik brasans timmar (med efterglöd), som lämnas utanför husmodellens inlärning."
         }
       }
     },
@@ -253,7 +253,7 @@
           "optimizer_min_level": "Med värmestrategin 'Optimerare' styr dess plan bara när husmodellen har minst denna säkerhet; annars styr reglerna (inomhus, elpris, prognos).",
           "optimizer_learning_steps": "Så länge husmodellen är under den säkerheten stegas kurvjusteringen +2/-2 några timmar på natten (inom komfortintervallet) så att modellen lär sig hur huset reagerar.",
           "fireplace_detect": "En brasa nära inomhusgivaren får huset att se varmt ut. Med detta på räknas ett rum som stiger 0,5 °C inom 30 minuter som en brasa, precis som med Brasa-knappen: inomhustemperaturen från före brasan används för styrningen tills rummet är tillbaka, och de timmarna lämnas utanför husmodellens inlärning. Stäng av om sol på givaren utlöser den.",
-          "fireplace_entity": "Valfritt: en entitet som är på (eller över 0) när rökgasfläkten går. Den ersätter då upptäckten ovan: brasan räknas medan fläkten går, ett stopp kortare än 45 minuter är samma brasa, och efteråt räknas efterglöden som vanligt. Före varje inlärning markerar fläktens historik brasans timmar (med efterglöd), som lämnas utanför husmodellens inlärning."
+          "fireplace_entity": "Valfritt: rökgasfläkten. En entitet som är på när fläkten går, eller en sensor: rökgastemperatur över 50 °C, fläkteffekt över 5 W, eller ett annat tal (t.ex. varvtal) över 0. Den ersätter då upptäckten ovan: brasan räknas medan fläkten går, ett stopp kortare än 45 minuter är samma brasa, och efteråt räknas efterglöden som vanligt. En fläkt som rapporterats igång i 12 timmar i sträck ignoreras tills den stannar. Före varje inlärning markerar fläktens historik brasans timmar (med efterglöd), som lämnas utanför husmodellens inlärning."
         }
       },
       "hotwater": {

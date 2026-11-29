@@ -126,7 +126,7 @@ from .logic.optrun import (
     scale_prices,
     should_replan,
 )
-from .logic.fireplace import FAN_STATES, without_fires
+from .logic.fireplace import FAN_STATES, running_threshold, without_fires
 from .logic.power import PowerNow, meter_watts, power_now
 from .logic.optwatch import ForecastWatch
 from .logic.optstrategy import (
@@ -869,7 +869,12 @@ class OptimizerRuntime:
         except Exception:  # noqa: BLE001 - fit without the fan
             _LOGGER.exception("NibePi optimiser: could not read the flue gas fan's history")
             return None
-        series = parse_states(raw, states=FAN_STATES)
+        convert = None
+        state = self.hass.states.get(entity_id)
+        if entity_id.startswith("sensor.") and state is not None:
+            limit = running_threshold(state.attributes.get("unit_of_measurement"), state.attributes.get("device_class"))
+            convert = lambda value: 1.0 if value > limit else 0.0  # noqa: E731
+        series = parse_states(raw, convert=convert, states=FAN_STATES)
         return series or None
 
     # -- strategy and the live gate -------------------------------------------

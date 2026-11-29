@@ -62,6 +62,9 @@ SPAN_LEAD = timedelta(minutes=10)
 # The flue gas fan stops and starts with the fire: a stop shorter than
 # this is the same fire.
 FAN_GAP = timedelta(minutes=45)
+# A fan "running" longer than this is a wrong or stuck signal (a sensor
+# that never reads 0): it is ignored until it reports stopped.
+FAN_MAX_RUN = timedelta(hours=12)
 
 Span = Tuple[datetime, datetime]
 
@@ -88,6 +91,8 @@ class Fireplace:
         self.peak: Dict[str, Tuple[datetime, float]] = {}
         self.spans: List[Span] = []
         self.fan_off_since: Optional[datetime] = None
+        self.fan_on_since: Optional[datetime] = None
+        self.fan_stuck = False
         self._recent: Dict[str, List[Tuple[datetime, float]]] = {}
 
     # -- state ------------------------------------------------------------
@@ -155,6 +160,8 @@ class Fireplace:
         phase changed. With a fan the temperature detection is off."""
         before = self.phase
         if fan is not None:
+            fan = self._fan_trusted(now, fan)
+        if fan is not None:
             detect = False
         for system, value in readings.items():
             if value is None:
@@ -199,6 +206,21 @@ class Fireplace:
                 if back or (self.glow_since is not None and now - self.glow_since >= AFTERGLOW_MAX):
                     self._end(now)
         return self.phase != before
+
+    def _fan_trusted(self, now: datetime, on: bool) -> Optional[bool]:
+        """``on`` unless the fan has reported running for FAN_MAX_RUN:
+        then None (no fan signal) until it reports stopped."""
+        if not on:
+            self.fan_on_since = None
+            self.fan_stuck = False
+            return False
+        if self.fan_on_since is None:
+            self.fan_on_since = now
+        if not self.fan_stuck and now - self.fan_on_since >= FAN_MAX_RUN:
+            self.fan_stuck = True
+            if self.phase == BURNING and self.source == FAN:
+                self._glow(now)
+        return None if self.fan_stuck else True
 
     def _fan(self, now: datetime, on: bool) -> None:
         if on:
@@ -245,12 +267,16 @@ class Fireplace:
             "glow_since": _iso(self.glow_since),
             "baseline": dict(self.baseline),
             "fan_off_since": _iso(self.fan_off_since),
+            "fan_on_since": _iso(self.fan_on_since),
+            "fan_stuck": self.fan_stuck,
             "spans": [[_iso(a), _iso(b)] for a, b in self.spans],
         }
 
     def load(self, data: Any) -> None:
         if not isinstance(data, Mapping):
             return
+        self.fan_on_since = _dt(data.get("fan_on_since"))
+        self.fan_stuck = data.get("fan_stuck") is True
         phase = data.get("phase")
         if phase in (BURNING, AFTERGLOW) and _dt(data.get("started")) is not None:
             self.phase = phase
@@ -278,6 +304,8 @@ class Fireplace:
             "auto_off": _iso(self.burn_until),
             "afterglow_since": _iso(self.glow_since),
             "fan_off_since": _iso(self.fan_off_since),
+            "fan_on_since": _iso(self.fan_on_since),
+            "fan_stuck": self.fan_stuck,
             "afterglow_max": _iso(self.glow_since + AFTERGLOW_MAX) if self.glow_since is not None else None,
             "baseline": dict(self.baseline) or None,
             "fires_30d": sum(1 for _, end in self.spans_until(now) if now - end <= timedelta(days=30)),
@@ -299,24 +327,43 @@ def detect_spans(points: Sequence[Tuple[int, float]], step_s: int = 600) -> List
 
 
 FAN_STATES = {"on": 1.0, "off": 0.0, "open": 1.0, "closed": 0.0}
+# A number sensor counts as a running fan above these: a flue temperature
+# is above 0 with a cold stove, and a fan's controller draws a few watts
+# on standby.
+FLUE_HOT_C = 50.0
+FAN_POWER_W = 5.0
 
 
-def fan_state(state: Any) -> Optional[bool]:
-    """A fan entity's state: on/off, or a number (speed, power) > 0 while
-    running; None when unknown or unavailable."""
+def running_threshold(unit: Any, device_class: Any) -> float:
+    """The value above which a number sensor means a fire: flue
+    temperature above FLUE_HOT_C, fan power above FAN_POWER_W, anything
+    else (speed %) above 0."""
+    unit = unit if isinstance(unit, str) else ""
+    if device_class == "temperature" or unit in ("°C", "°F", "K"):
+        return {"°F": FLUE_HOT_C * 9 / 5 + 32, "K": FLUE_HOT_C + 273.15}.get(unit, FLUE_HOT_C)
+    if device_class == "power" or unit in ("W", "kW"):
+        return FAN_POWER_W / 1000.0 if unit == "kW" else FAN_POWER_W
+    return 0.0
+
+
+def fan_state(state: Any, threshold: float = 0.0) -> Optional[bool]:
+    """A fan entity's state: on/off, or a number above ``threshold``
+    (running_threshold) while running; None when unknown or unavailable."""
     if not isinstance(state, str):
         return None
     if state in FAN_STATES:
         return FAN_STATES[state] > 0
     try:
-        return float(state) > 0
+        return float(state) > threshold
     except ValueError:
         return None
 
 
 def fan_spans(series: Sequence[Tuple[float, Optional[float]]], end: datetime, gap: timedelta = FAN_GAP) -> List[Span]:
     """The fan's recorded states (epoch, value; > 0 is running, None
-    unknown) -> the spans it ran, stops shorter than ``gap`` bridged."""
+    unknown; a number sensor's values already mapped to 1/0 with
+    running_threshold) -> the spans it ran, stops shorter than ``gap``
+    bridged."""
     spans: List[Span] = []
     start: Optional[datetime] = None
     for ts, value in sorted(series, key=lambda p: p[0]):

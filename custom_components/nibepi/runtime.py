@@ -150,7 +150,7 @@ from .logic.hwcontrol import (
     HotWaterSettings,
 )
 from .logic.indoor import compute_indoor
-from .logic.fireplace import Fireplace, fan_state
+from .logic.fireplace import Fireplace, fan_state, running_threshold
 from .logic.inputs import (
     Decision,
     ForecastPoint,
@@ -1291,7 +1291,10 @@ class NibePiRuntime:
         if not entity_id:
             return None
         state = self.hass.states.get(entity_id)
-        return fan_state(state.state if state is not None else None)
+        if state is None:
+            return None
+        attrs = state.attributes
+        return fan_state(state.state, running_threshold(attrs.get("unit_of_measurement"), attrs.get("device_class")))
 
     async def async_set_fireplace(self, on: bool) -> None:
         now = dt_util.utcnow()
