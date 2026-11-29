@@ -245,6 +245,9 @@
       "supply": {
         "default": "mdi:thermometer-chevron-up"
       },
+      "calc_supply": {
+        "default": "mdi:chart-bell-curve-cumulative"
+      },
       "bt3_return": {
         "default": "mdi:thermometer-chevron-down"
       },

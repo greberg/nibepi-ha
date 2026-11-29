@@ -542,6 +542,7 @@ class OptimizerRuntime:
             values[column("t_in", system)] = self._fresh(rt._indoor_reading(sys), now, timeout)
             values[column("supply", system)] = self._fresh(readings.get(sys.registers["supply"]), now)
             values[column("offset", system)] = self._fresh(readings.get(sys.registers["offset"]), now)
+            values[column("calc_supply", system)] = self._fresh(readings.get(sys.registers["calc_supply"]), now)
         values["cloud"] = self._cloud_now()
         self._sample_meter(now)
         done = self.acc.add(now.timestamp(), values)
@@ -682,6 +683,7 @@ class OptimizerRuntime:
                 items.append(register_item(column("t_in", system), sys.registers["indoor"], "mean"))
             items.append(register_item(column("supply", system), sys.registers["supply"], "mean"))
             items.append(register_item(column("offset", system), sys.registers["offset"], "mean"))
+            items.append(register_item(column("calc_supply", system), sys.registers["calc_supply"], "mean"))
         self._meter_setup()
         if self.meter_entity:
             problem = self.meter_problem if self.meter_config is None else None

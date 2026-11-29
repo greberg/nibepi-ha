@@ -564,6 +564,9 @@
       "supply": {
         "name": "Framledningstemperatur (BT2) {system}"
       },
+      "calc_supply": {
+        "name": "Beräknad framledning {system}"
+      },
       "bt3_return": {
         "name": "Returtemperatur (BT3)"
       },

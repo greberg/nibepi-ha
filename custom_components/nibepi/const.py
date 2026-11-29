@@ -22,9 +22,13 @@ SYSTEMS = ("s1", "s2")
 REG_OUTDOOR = 40004  # BT1
 # rmu: room temperature of the gateway's virtual RMU40 (leased, °C).
 # supply: BT2 (S1) / EP21-BT2 (S2), for the optimiser's house model.
+# calc_supply: the pump's calculated supply (its heat curve's output), for
+# the optimiser's heat curve fit.
 REGISTERS = {
-    "s1": {"offset": 47011, "curve": 47007, "indoor": 40033, "rmu": 10060, "supply": 40008},  # BT50
-    "s2": {"offset": 47010, "curve": 47006, "indoor": 40032, "rmu": 10160, "supply": 40007},
+    "s1": {"offset": 47011, "curve": 47007, "indoor": 40033, "rmu": 10060, "supply": 40008,  # BT50
+           "calc_supply": 43009},
+    "s2": {"offset": 47010, "curve": 47006, "indoor": 40032, "rmu": 10160, "supply": 40007,
+           "calc_supply": 43008},
 }
 
 # Cost optimiser inputs (besides BT1, BT2, the offsets and the hot water

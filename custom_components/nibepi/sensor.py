@@ -981,6 +981,7 @@ PUMP_SENSOR_KINDS: Dict[str, Any] = {
     "bt6_hw_load": _TEMPERATURE,
     "bt3_return": _TEMPERATURE,
     "supply": _TEMPERATURE,
+    "calc_supply": _TEMPERATURE,
     "bt50": _TEMPERATURE,
     "degree_minutes": (None, "DM", SensorStateClass.MEASUREMENT, 0),
     "compressor_frequency": (SensorDeviceClass.FREQUENCY, UnitOfFrequency.HERTZ, SensorStateClass.MEASUREMENT, 0),

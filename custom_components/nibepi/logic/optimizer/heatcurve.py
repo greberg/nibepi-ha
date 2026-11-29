@@ -16,9 +16,14 @@ reference, so its supply effect is ``gain = 1 + slope`` (≈ 1.6 °C per step
 on curve 9). The result is clamped to the pump's min/max supply.
 
 All of this is approximate; ``fit_heat_curve`` calibrates bias, slope and
-gain against logged BT2 supply temperatures (40008), BT1 and the offset.
-Only the planner's *relative* effect of the offset matters much, because
-the house model is fitted on the supply temperature the curve gives.
+gain against the pump's own calculated supply (43009 "Calc. Supply S1",
+43008 for S2), BT1 and the offset. That is the curve's exact output. The
+actual supply BT2 (40008) lags it when the compressor is at its top or
+cycles, and the RMU's room compensation pulls it back. Fitted on BT2 the
+gain came out at 0.44 °C per step on curve 6 (29 Nov), a third of the
+real one, and the model's neutral offset at -8.9 where -0 held the room.
+Without the calculated supply the gain stays at ``1 + slope``
+(``fit_gain=False``) and only bias and slope are fitted on BT2.
 """
 
 from __future__ import annotations
@@ -76,34 +81,44 @@ def fit_heat_curve(
     samples: Sequence[Tuple[float, float, float]],
     base: HeatCurve = HeatCurve(),
     prior_weight: float = 5.0,
+    fit_gain: bool = True,
 ) -> CurveFit:
     """Calibrate ``bias``, slope and gain from (outdoor, offset, supply).
 
-    Use averaged samples (e.g. hourly means of BT1, the offset and BT2)
-    taken while the pump heats. Samples near the clamps or with outdoor
-    above +15 °C are skipped (supply floats there). A ridge pull towards
+    Use averaged samples (e.g. hourly means of BT1, the offset and the
+    calculated supply). Samples near the clamps or with outdoor above
+    +15 °C are skipped (supply floats there). A ridge pull towards
     ``base`` with ``prior_weight`` pseudo-samples keeps the gain sane when
-    the offset hardly varied in the data.
+    the offset hardly varied in the data. ``fit_gain=False`` keeps the
+    gain at ``base.gain`` (for BT2, which does not follow the offset).
     """
-    eq = NormalEquations(3)
+    eq = NormalEquations(3 if fit_gain else 2)
     used = 0
     for t_out, offset, supply in samples:
         if t_out > 15.0:
             continue
         if supply <= base.min_supply + 1.0 or supply >= base.max_supply - 1.0:
             continue
-        eq.add([1.0, base.room - t_out, offset], supply)
+        if fit_gain:
+            eq.add([1.0, base.room - t_out, offset], supply)
+        else:
+            eq.add([1.0, base.room - t_out], supply - base.gain * offset)
         used += 1
     if used < 10:
         return CurveFit(base, used, 0.0, False, "too few heating samples (%d)" % used)
     prior = [base.room + base.bias, base.slope, base.gain]
     # Pseudo-samples: an intercept is cheap to learn, slope and gain need spread.
     ridge = [prior_weight, prior_weight * 100.0, prior_weight * 4.0]
+    if not fit_gain:
+        prior, ridge = prior[:2], ridge[:2]
     theta = eq.solve(ridge, prior)
     if theta is None:
         return CurveFit(base, used, 0.0, False, "singular fit")
     rmse = (eq.residual_sum(theta) / used) ** 0.5
-    intercept, slope, gain = theta
+    if fit_gain:
+        intercept, slope, gain = theta
+    else:
+        (intercept, slope), gain = theta, base.gain
     if slope <= 0 or gain <= 0.2 or gain > 6.0:
         return CurveFit(base, used, rmse, False, "implausible slope %.2f / gain %.2f" % (slope, gain))
     fitted = replace(

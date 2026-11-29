@@ -564,6 +564,9 @@
       "supply": {
         "name": "Supply temperature (BT2) {system}"
       },
+      "calc_supply": {
+        "name": "Calculated supply {system}"
+      },
       "bt3_return": {
         "name": "Return temperature (BT3)"
       },

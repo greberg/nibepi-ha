@@ -44,6 +44,7 @@ PUMP_SENSORS: Dict[str, int] = {
 # Per-system sensors: key -> {system: register}.
 SYSTEM_PUMP_SENSORS: Dict[str, Dict[str, int]] = {
     "supply": {"s1": 40008, "s2": 40007},  # BT2 / EP21-BT2
+    "calc_supply": {"s1": 43009, "s2": 43008},  # the heat curve's supply target
     "bt50": {"s1": 40033, "s2": 40032},  # room temperature
 }
 # The Bus errors sensor (``<prefix>bus_health``, not a register).

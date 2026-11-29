@@ -68,7 +68,7 @@ SHARED_COLUMNS = (
     "meter_kwh",  # the user's meter, kWh in the bin
     "cloud",  # cloud cover 0..1 from the weather entity's condition (solar.cloud_from_condition)
 )
-SYSTEM_COLUMNS = ("t_in", "supply", "offset")
+SYSTEM_COLUMNS = ("t_in", "supply", "offset", "calc_supply")  # calc_supply: 43009/43008, since 0.19.0
 COUNTERS = frozenset({"heat_kwh", "hw_kwh"})
 SUMMED = frozenset({"meter_kwh"})  # energy per bin: an hour is the sum
 PRIO_HW = 20
