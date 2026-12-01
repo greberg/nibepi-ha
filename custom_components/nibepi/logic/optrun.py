@@ -9,7 +9,7 @@ Fitting (nightly and after start) per climate system:
 - ``fit_house_model`` on the 10-minute samples (indoor, BT1, BT2, solar
   proxy) against the house profile's prior;
 - ``fit_heat_curve`` on hourly (BT1, offset, calculated supply), or on BT2
-  while the pump heats with the nominal gain (``fit_curve``);
+  with the nominal gain, as the mean BT2 without hot water (``fit_curve``);
 - ``fit_emitter`` on the heating heat meter (44300) increments, only with
   one climate system (the meter is shared);
 
@@ -86,10 +86,9 @@ from .optimizer.tank import (
 from .optstrategy import range_steps
 from .texts import Msg, code_of, msg
 
-HEATING_SHARE = 0.5  # an hour counts as heating when prio was 30 this much
 HW_SHARE = 0.1  # ... and as free of hot water charging below this
 CALC_SUPPLY_HOURS = 48  # hours of the pump's calculated supply before the curve is fitted on it
-MAX_SUPPLY_GAP = 5.0  # °C, cap on the learned BT2 - calculated supply gap
+MAX_SUPPLY_GAP = 8.0  # °C, cap on the learned BT2 - calculated supply gap
 
 
 @dataclass(frozen=True)
@@ -207,36 +206,35 @@ def fit_curve(
     rows: Mapping[int, Mapping[str, float]],
     system: str,
     base: HeatCurve,
-    heating: Optional[Mapping[int, float]] = None,
 ) -> Tuple[CurveFit, Optional[float]]:
     """The heat curve and the mean BT2 - target gap (None without targets).
 
     With ``CALC_SUPPLY_HOURS`` of the pump's calculated supply (43009 /
     43008, logged since 0.19.0) the curve is fitted on it: the target is
-    computed in every hour, heating or not, and follows the offset exactly.
-    The house model works with BT2, so the curve's bias then gets the mean
-    gap between BT2 and the target over the heating hours: what the
-    compressor falls short on average. Without the target the curve is
-    fitted on BT2 over the heating hours with the gain held at ``1 +
-    slope``: BT2 lags the offset when the compressor is at its top.
+    computed in every hour and follows the offset exactly. Without it the
+    curve is fitted on BT2 with the gain held at ``1 + slope``: BT2 lags
+    the offset when the compressor is at its top.
+
+    Either way the curve predicts the *mean* BT2 over the hours without
+    hot water, compressor stops included, because that is the supply the
+    house model is fitted on. While the compressor stops, BT2 falls to the
+    slab, so in mild weather the mean is well below the target (1 Dec: the
+    curve fitted on the heating hours only said 2-3 °C more than the house
+    got, and the neutral offset came out -2.9 where -0.1 held the room).
     """
     supply, offset, calc = column("supply", system), column("offset", system), column("calc_supply", system)
-    if heating is None:
-        heating = _hour_map(rows, "prio_heat")
+    hw = _hour_map(rows, "prio_hw")
     target_rows = [(v["t_out"], v[offset], v[calc]) for _, v in hourly(rows, ["t_out", offset, calc])]
     if len(target_rows) >= CALC_SUPPLY_HOURS:
         fit = fit_heat_curve(target_rows, base)
         if fit.ok:
             gaps = [v[supply] - v[calc] for hour, v in hourly(rows, [supply, calc])
-                    if heating.get(hour, 0.0) >= HEATING_SHARE]
+                    if hw.get(hour, 0.0) < HW_SHARE]
             gap = sum(gaps) / len(gaps) if gaps else 0.0
             gap = max(-MAX_SUPPLY_GAP, min(MAX_SUPPLY_GAP, gap))
             return replace(fit, curve=replace(fit.curve, bias=fit.curve.bias + gap)), gap
-    bt2_rows: List[Tuple[float, float, float]] = []
-    for hour, v in hourly(rows, ["t_out", offset, supply]):
-        if heating.get(hour, 1.0) < HEATING_SHARE:
-            continue
-        bt2_rows.append((v["t_out"], v[offset], v[supply]))
+    bt2_rows = [(v["t_out"], v[offset], v[supply]) for hour, v in hourly(rows, ["t_out", offset, supply])
+                if hw.get(hour, 0.0) < HW_SHARE]
     return fit_heat_curve(bt2_rows, base, fit_gain=False), None
 
 
@@ -251,10 +249,9 @@ def fit_system(
     fit = fit_house_model(samples, prior.model, prior.bounds, sensor_margin=prior.sensor_margin)
 
     t_in, supply = column("t_in", system), column("supply", system)
-    heating = _hour_map(rows, "prio_heat")
     hw = _hour_map(rows, "prio_hw")
 
-    curve_fit, supply_gap = fit_curve(rows, system, base_curve, heating)
+    curve_fit, supply_gap = fit_curve(rows, system, base_curve)
     if fit.ok:
         # The model's neutral offset against the offsets that held the room.
         check = check_neutral(rows, system, fit.model, curve_fit.curve if curve_fit.ok else base_curve,

@@ -19,6 +19,23 @@ TRUE = HeatCurve(curve=6, slope_per_curve=0.08, offset_gain=1.48, bias=1.0)
 START = 1764000000 // 3600 * 3600
 
 
+def cycling(hours: int, calc: bool = True):
+    """Mild weather: the compressor heats two hours of three; in the third
+    BT2 falls to the slab, 7 °C below the target (prio off)."""
+    rows = {}
+    for h in range(hours):
+        t_out, off = 2.0 + (h % 5) - 2, float((h % 7) - 3)
+        target = TRUE.supply(t_out, off)
+        running = h % 3 != 2
+        for b in range(6):
+            row = {"t_out": t_out, "s1_offset": off, "s1_supply": target if running else target - 7.0,
+                   "prio_heat": 1.0 if running else 0.0, "prio_hw": 0.0}
+            if calc:
+                row["s1_calc_supply"] = target
+            rows[START + h * 3600 + b * 600] = row
+    return rows
+
+
 def history(hours: int, gap: float = -1.0, calc: bool = True, seed: int = 3):
     """Bins where BT2 follows only 0.44 of each offset step, ``gap`` below the target."""
     rnd = random.Random(seed)
@@ -64,6 +81,27 @@ class CalcSupplyTest(unittest.TestCase):
             [(v["t_out"], v["s1_offset"], v["s1_supply"]) for v in rows.values()], base
         )
         self.assertLess(free.curve.gain, 0.8)
+
+
+class MeanSupplyTest(unittest.TestCase):
+    def test_the_curve_predicts_the_mean_bt2_with_the_stops(self) -> None:
+        # 1 Dec: fitted on the heating hours the curve said 2-3 °C more
+        # than the house got, and the neutral offset was -2.9 for -0.1.
+        for calc in (True, False):
+            fit, _ = fit_curve(cycling(98, calc), "s1", HeatCurve(curve=6))
+            self.assertTrue(fit.ok, fit.reason)
+            # On BT2 alone the gain is the nominal 1.42, not the true 1.48.
+            for t_out in (0.0, 2.0, 4.0):
+                self.assertAlmostEqual(fit.curve.supply(t_out, 0), TRUE.supply(t_out, 0) - 7.0 / 3,
+                                       delta=0.25 if calc else 0.8)
+
+    def test_hot_water_hours_are_left_out(self) -> None:
+        rows = history(98)
+        for start, row in rows.items():
+            if (start - START) // 3600 % 4 == 0:
+                row.update(prio_hw=1.0, s1_supply=50.0)
+        fit, gap = fit_curve(rows, "s1", HeatCurve(curve=6))
+        self.assertAlmostEqual(gap, -1.0, delta=0.15)
 
 
 if __name__ == "__main__":
