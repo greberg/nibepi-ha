@@ -63,7 +63,7 @@ from .optimizer.house import (
     slab_track,
 )
 from .optimizer.meter import fit_hp_share
-from .optimizer.neutral import check_neutral
+from .optimizer.neutral import check_neutral, drive_curve
 from .optimizer.planner import (
     LAG_PLANNER_MIN_H,
     ComfortSettings,
@@ -252,12 +252,19 @@ def fit_system(
     hw = _hour_map(rows, "prio_hw")
 
     curve_fit, supply_gap = fit_curve(rows, system, base_curve)
+    drive_factor = None
     if fit.ok:
-        # The model's neutral offset against the offsets that held the room.
+        # The model's neutral offset against the offsets that held the room,
+        # replayed on the real BT2 (hot water and compressor stops included).
         check = check_neutral(rows, system, fit.model, curve_fit.curve if curve_fit.ok else base_curve,
-                              profile.latitude, profile.longitude)
+                              profile.latitude, profile.longitude, samples=samples)
         details = {**fit.details, "neutral_check": check.as_dict()}
         fit = replace(fit, details=details, level=fit.level if check.ok else "low")
+        if check.ok and check.drive is not None and curve_fit.ok:
+            # The planner heats without pause: its curve gives the steady
+            # supply worth the real BT2 with its pauses.
+            drive_factor = check.drive
+            curve_fit = replace(curve_fit, curve=drive_curve(curve_fit.curve, drive_factor))
 
     if single_system:
         # The planner's energy model: the slab's for a lagged house, else the supply's.
@@ -306,6 +313,8 @@ def fit_system(
             # gap in the bias) or on BT2 with the nominal gain ("bt2").
             "basis": "target" if supply_gap is not None else "bt2",
             "supply_gap": round(supply_gap, 2) if supply_gap is not None else None,
+            # Scaled by the replay's drive factor (None: as fitted on BT2).
+            "drive": round(drive_factor, 3) if drive_factor is not None else None,
         },
         "emitter": emitter,
         "prior": {
