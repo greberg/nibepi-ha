@@ -66,6 +66,7 @@ class EnergyFit:
     samples: int
     ok: bool
     reason: str
+    raw: Optional[float] = None  # the fitted value, also when rejected
 
 
 def fit_emitter(
@@ -121,5 +122,5 @@ def fit_carnot_eta(
         return EnergyFit(model.carnot_eta, used, False, "too few rows (%d)" % used)
     eta = num / den
     if not 0.3 <= eta <= 0.85:
-        return EnergyFit(model.carnot_eta, used, False, "implausible eta %.2f" % eta)
-    return EnergyFit(eta, used, True, "ok")
+        return EnergyFit(model.carnot_eta, used, False, "implausible eta %.2f" % eta, eta)
+    return EnergyFit(eta, used, True, "ok", eta)

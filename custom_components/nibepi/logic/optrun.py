@@ -445,6 +445,55 @@ def slab_now(
 METER_HEAT_PUMP = "heat_pump"
 METER_WHOLE_HOUSE = "whole_house"
 MIN_ETA_HOURS = 12
+ETA_PLAUSIBLE = (0.3, 0.85)  # fit_carnot_eta's accepted range
+HEAT_SCALE_RANGE = (0.2, 8.0)  # heat meter corrections taken as real
+
+
+def heat_meter_scale(rows: Mapping[int, Mapping[str, float]], supply_system: str) -> Optional[float]:
+    """How many times the pump's heat meters (44300, 44298) undercount,
+    judged against a heat pump meter; None when they look right or the
+    data cannot tell.
+
+    The Carnot fraction is heat over (electricity x Carnot COP). Fitted
+    from the heat meter against the user's meter it came out 0.14 on
+    5 Dec, a COP of about 1.3 at 50-80 Hz, which no ground source pump
+    does; the meter's 25-35 kWh a day matched the compressor's speed and
+    the heat meter was the one off. Outside ``ETA_PLAUSIBLE`` the heat
+    meter is taken as wrong by ``default eta / fitted eta``, and every
+    fit built on it (emitter, loop, eta) gets the corrected heat. The
+    electricity the planner predicts then follows the meter.
+    """
+    supply = column("supply", supply_system)
+    hw = _hour_map(rows, "prio_hw")
+    brine = _hour_map(rows, "bt10")
+    metered = _hour_map(rows, "meter_kwh")
+    eta_rows = [
+        (v["heat_kwh"], metered[hour], v[supply], brine.get(hour))
+        for hour, v in hourly(rows, ["heat_kwh", supply])
+        if hour in metered and hw.get(hour, 0.0) < HW_SHARE
+    ]
+    if len(eta_rows) < MIN_ETA_HOURS:
+        return None
+    fit = fit_carnot_eta(eta_rows)
+    if fit.raw is None or fit.raw <= 0 or ETA_PLAUSIBLE[0] <= fit.raw <= ETA_PLAUSIBLE[1]:
+        return None
+    scale = EnergyModel().carnot_eta / fit.raw
+    if not HEAT_SCALE_RANGE[0] <= scale <= HEAT_SCALE_RANGE[1]:
+        return None
+    return scale
+
+
+def scale_heat(rows: Mapping[int, Mapping[str, float]], scale: float) -> Dict[int, Mapping[str, float]]:
+    """``rows`` with the heat meter counters multiplied by ``scale``."""
+    out: Dict[int, Mapping[str, float]] = {}
+    for start, row in rows.items():
+        if "heat_kwh" in row or "hw_kwh" in row:
+            row = dict(row)
+            for name in ("heat_kwh", "hw_kwh"):
+                if name in row:
+                    row[name] = row[name] * scale
+        out[start] = row
+    return out
 
 
 def fit_shared(
@@ -534,9 +583,17 @@ def fit_all(
     now: datetime,
     meter_scope: str = METER_WHOLE_HOUSE,
 ) -> Dict[str, Any]:
-    """All fits, as a dict to persist and to build the models from."""
+    """All fits, as a dict to persist and to build the models from.
+
+    With a heat pump meter the pump's heat meters are checked against it
+    first (``heat_meter_scale``) and corrected for every fit."""
+    scale = heat_meter_scale(rows, setups[0].system) if setups and meter_scope == METER_HEAT_PUMP else None
+    if scale is not None:
+        rows = scale_heat(rows, scale)
     systems = {s.system: fit_system(rows, s, len(setups) == 1) for s in setups}
     shared = fit_shared(rows, setups[0].system, meter_scope) if setups else {}
+    if shared.get("eta") is not None:
+        shared["eta"]["heat_meter_scale"] = round(scale, 3) if scale is not None else None
     data_hours = len(rows) * 10 / 60.0
     return {"fitted_at": now.isoformat(), "data_hours": round(data_hours, 1), "systems": systems, **shared}
 
