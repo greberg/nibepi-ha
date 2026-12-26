@@ -1,6 +1,7 @@
-"""Gateway online (``<prefix>status``, retained, LWT; live ``gateway/state``).
+"""Gateway online (``<prefix>status``, retained, LWT; live ``gateway/state``),
+and the two warnings: the pump's alarm and "not heating" (logic/alarm.py).
 
-Its ``entities`` attribute is the map the NibePi cards resolve entities
+The gateway sensor's ``entities`` attribute is the map the NibePi cards resolve entities
 with (logic/cards.py).
 """
 
@@ -24,7 +25,8 @@ from .logic.gateway import status_hint
 async def async_setup_entry(
     hass: HomeAssistant, entry: NibePiConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([GatewayOnline(entry.runtime_data)])
+    runtime = entry.runtime_data
+    async_add_entities([GatewayOnline(runtime), PumpAlarmSensor(runtime), NotHeatingSensor(runtime)])
 
 
 class GatewayOnline(NibePiEntity, BinarySensorEntity):
@@ -83,3 +85,38 @@ class GatewayOnline(NibePiEntity, BinarySensorEntity):
         if runtime.status_payload is None:
             attrs["hint"] = status_hint(runtime.status_topic)
         return self.localised(attrs)
+
+
+class PumpAlarmSensor(NibePiEntity, BinarySensorEntity):
+    """On while the pump has an alarm that lasted long enough to be real;
+    ``code`` shows 45001 at once, also a passing one."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, runtime) -> None:
+        super().__init__(runtime, "pump_alarm")
+
+    @property
+    def is_on(self) -> Optional[bool]:
+        return self.runtime.pump_alarm.active
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        return self.localised(self.runtime.pump_alarm.attributes())
+
+
+class NotHeatingSensor(NibePiEntity, BinarySensorEntity):
+    """On while the house needs heat and the pump makes none."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, runtime) -> None:
+        super().__init__(runtime, "not_heating")
+
+    @property
+    def is_on(self) -> Optional[bool]:
+        return self.runtime.not_heating.active
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        return self.localised(self.runtime.not_heating.attributes())

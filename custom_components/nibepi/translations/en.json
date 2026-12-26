@@ -619,6 +619,12 @@
     "binary_sensor": {
       "gateway_online": {
         "name": "Gateway"
+      },
+      "pump_alarm": {
+        "name": "Pump alarm"
+      },
+      "not_heating": {
+        "name": "Not heating"
       }
     }
   },
@@ -700,6 +706,14 @@
     "legionella_failed": {
       "title": "Legionella cycle did not complete",
       "description": "NibePi's legionella guard ended a cycle without BT7 reaching the legionella temperature ({result}). It tries again in 12 hours. Check that the pump can reach the temperature (immersion heater allowed for hot water, the stop temperatures) and that BT7 is reported. The issue clears when BT7 next holds the temperature."
+    },
+    "pump_alarm": {
+      "title": "Heat pump alarm {code}",
+      "description": "The heat pump reports alarm {code}: {text}. Read the alarm on the pump's display for what to do; NibePi does not reset it. This clears when the pump no longer has an alarm."
+    },
+    "not_heating": {
+      "title": "The heat pump is not heating the house",
+      "description": "For an hour or more: {reason}. Check the pump's display for an alarm, that heating is allowed in its menu, and its fuses. This clears when the compressor or the electric addition has run for 10 minutes, or the house no longer needs heat."
     }
   },
   "services": {

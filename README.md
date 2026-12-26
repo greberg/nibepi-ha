@@ -1007,7 +1007,7 @@ parts as bars (or, with the optimiser, its offset against what the rules
 would do), an **Away** chip (tap to toggle; shows the return time, and
 the target shows the lowered and the normal value while away), and the
 strategy and mode as buttons. Alerts show only when something is wrong:
-gateway offline, the curve lease in error, the house model at prior/low
+gateway offline, a [pump alarm or no heating](#warnings), the curve lease in error, the house model at prior/low
 confidence while the optimiser is selected, the RMU40 feed on without an
 active lease, Away on while the mode is not `active`. Tap a value for its history; switching a
 mode to `active` asks first.
@@ -1140,6 +1140,55 @@ ones:
   graph: they are daily totals)
 - *Gateway*
 
+## Warnings
+
+Two `binary_sensor`s (device class problem) that also raise a repair
+issue (Settings → System → Repairs) and an alert on the Climate card:
+
+- **Pump alarm**: the pump's alarm number (45001). On after 5 minutes, or
+  60 minutes for the alarms NIBE lists as temporary (163 in a hot water
+  charge, 251 after a gateway restart, ...), never for information such as
+  defrosting. The attributes `code`, `text` and `since` show the number at
+  once. The names follow NIBE's alarm lists for its F series; the pump's
+  display is what counts. NibePi does not reset the alarm (the gateway
+  resets 251 only).
+- **Not heating**: heat is needed and none is made, alarm or not. The
+  compressor and the electric addition stand still while the supply (BT2)
+  is at least 3 K below the pump's calculated supply for 60 minutes (or,
+  without that value, the degree minutes are at −300 or lower), at 10 °C
+  outdoors or colder. A setback or Away lowers the calculated supply, so
+  their long stops do not count. Attributes: `reason`, `since`,
+  `supply_shortfall` (K), `degree_minutes`. Clears when the compressor or
+  the addition has run for 10 minutes.
+
+Without fresh values from the pump both are unknown: watch the Gateway
+sensor too. A notification to your phone (use your own entity ids and
+notify action):
+
+```yaml
+automation:
+  - alias: "Heat pump warning"
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.nibe_f1255_pump_alarm
+          - binary_sensor.nibe_f1255_not_heating
+        to: "on"
+      - trigger: state
+        entity_id: binary_sensor.nibe_f1255_gateway
+        to: "off"
+        for: "00:15:00"
+    actions:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: "{{ trigger.to_state.name }}"
+          message: >-
+            {{ trigger.to_state.attributes.get('code') or '' }}
+            {{ trigger.to_state.attributes.get('text')
+               or trigger.to_state.attributes.get('reason')
+               or trigger.to_state.state }}
+```
+
 ## Diagnostics
 
 Settings -> Devices & services -> NibePi -> menu -> **Download
@@ -1199,7 +1248,8 @@ mode](#away-mode).
 
 Shared: `sensor` Price level (attributes: price_ore, hour_start, levels,
 price_source, price_status, price_status_code, and for Tibber tibber_home and
-prices_fetched), `binary_sensor` Gateway (online/offline, see below),
+prices_fetched), `binary_sensor` Gateway (online/offline, see below), `binary_sensor` Pump
+alarm and Not heating (see [Warnings](#warnings)),
 `sensor` Expected savings today, Heat pump cost today and Hot water optimiser plan (see
 [Optimiser entities](#optimiser-entities)), and the diagnostic `sensor`
 Gateway version (the gateway's `version` from `gateway/state`, unknown

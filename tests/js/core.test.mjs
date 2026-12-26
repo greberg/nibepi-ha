@@ -298,6 +298,24 @@ test("climate alerts", () => {
   assert.deepEqual(climateAlerts(hass, ids, "s1"), []);
 });
 
+test("climate alerts: pump alarm and not heating", () => {
+  const ids = { pump_alarm: "pa", not_heating: "nh" };
+  const hass = {
+    states: {
+      pa: { state: "on", attributes: { code: 51, text: "Low pressure alarm", i18n: { text: { c: "alarm.low_pressure" } } } },
+      nh: { state: "on", attributes: { reason: "x", i18n: { reason: { c: "heating.no_heat", p: { gap: 6.2 } } } } },
+    },
+  };
+  assert.deepEqual(climateAlerts(hass, ids, "s1", "en").map((a) => [a.level, a.key, a.text]), [
+    ["error", "pump_alarm", "Pump alarm 51: low pressure alarm"],
+    ["error", "not_heating", "The pump is not heating the house: no heat is made and the supply is 6.2 K below its target"],
+  ]);
+  assert.match(climateAlerts(hass, ids, "s1", "sv")[1].text, /^Pumpen värmer inte huset: ingen värme görs .* 6,2 K/);
+  // A passing alarm has a code but is not on.
+  hass.states = { pa: { state: "off", attributes: { code: 163 } }, nh: { state: "unknown" } };
+  assert.deepEqual(climateAlerts(hass, ids, "s1", "en"), []);
+});
+
 test("lease rows with countdowns", () => {
   const hass = {
     states: {

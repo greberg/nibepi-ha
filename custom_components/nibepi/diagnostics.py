@@ -229,6 +229,8 @@ async def async_get_config_entry_diagnostics(
         "hot_water": _hotwater(runtime),
         "fireplace": {**runtime.fireplace.to_dict(), "spans_left_out_of_last_fit": runtime.optimizer.fire_spans_fitted},
         "capacity": {**runtime.capacity.attributes(), **runtime.capacity.to_dict()},
+        "pump_alarm": {**runtime.pump_alarm.attributes(), "confirmed": runtime.pump_alarm.confirmed},
+        "not_heating": {**runtime.not_heating.attributes(), "active": runtime.not_heating.active},
         "optimizer": _optimizer(runtime),
     }
     return async_redact_data(_plain(data), TO_REDACT)

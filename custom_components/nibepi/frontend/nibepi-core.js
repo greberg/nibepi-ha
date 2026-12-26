@@ -732,6 +732,19 @@ export function climateAlerts(hass, ids, system, loc) {
   if (gw && (gw.state === "off" || gw.state === "unavailable")) {
     alerts.push({ level: "error", text: t(loc, "alert.gateway_offline"), key: "gateway_online" });
   }
+  // The pump's alarm and "not heating" (logic/alarm.py).
+  const alarm = st("pump_alarm");
+  if (alarm?.state === "on") {
+    alerts.push({
+      level: "error",
+      text: t(loc, "alert.pump_alarm", { code: alarm.attributes?.code ?? "?", text: attrText(loc, alarm.attributes || {}, "text", true) || "" }),
+      key: "pump_alarm",
+    });
+  }
+  const cold = st("not_heating");
+  if (cold?.state === "on") {
+    alerts.push({ level: "error", text: t(loc, "alert.not_heating", { reason: attrText(loc, cold.attributes || {}, "reason", true) || "" }), key: "not_heating" });
+  }
   const lease = st(sysKey("lease_state", system));
   if (lease?.state === "error") {
     const err = lease.attributes?.error ? leaseErrorText(toLoc(loc).lang, lease.attributes.error) : null;

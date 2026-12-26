@@ -6,6 +6,18 @@
         "state": {
           "off": "mdi:router-wireless-off"
         }
+      },
+      "pump_alarm": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert"
+        }
+      },
+      "not_heating": {
+        "default": "mdi:radiator",
+        "state": {
+          "on": "mdi:radiator-off"
+        }
       }
     },
     "button": {

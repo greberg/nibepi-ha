@@ -45,6 +45,8 @@ from .const import (
     FORECAST_REFRESH_SECONDS,
     HW_COMFORT_OPTIONS,
     ISSUE_LEGIONELLA_FAILED,
+    ISSUE_NOT_HEATING,
+    ISSUE_PUMP_ALARM,
     ISSUE_TIBBER_MISSING,
     LEGIONELLA_HISTORY_DAYS,
     MANUFACTURER,
@@ -109,6 +111,7 @@ from .const import (
     PRICE_LEVEL_OPTIONS,
     PRICE_SOURCE_NONE,
     PRICE_SOURCE_TIBBER,
+    REG_ADDITION_STEPS,
     REG_COMPRESSOR_FREQ,
     REG_OUTDOOR,
     REGISTERS,
@@ -126,6 +129,7 @@ from .const import (
     vv_store_key,
 )
 from .logic import curve
+from .logic.alarm import REG_ALARM, NotHeating, PumpAlarm, alarm_text
 from .logic.away import (
     AwaySettings,
     AwayState,
@@ -316,6 +320,10 @@ class NibePiRuntime:
         # The compressor at its top with a heating deficit: no price boost
         # (logic/capacity.py); its learned top frequency is in the same store.
         self.capacity = Capacity()
+        # Warnings: the pump's alarm, and heat asked for but none made
+        # (logic/alarm.py).
+        self.pump_alarm = PumpAlarm()
+        self.not_heating = NotHeating()
         self._legionella_history_task: Optional[asyncio.Task] = None
         self._legionella_history_tries = 0
         self.optimizer = OptimizerRuntime(self)
@@ -407,6 +415,7 @@ class NibePiRuntime:
         # The own pump sensors (BT1, BT7, BT6, BT2, BT3, BT50 of each
         # system, degree minutes, compressor, priority).
         regs.update(pump_registers(self.systems))
+        regs.add(REG_ALARM)
         return sorted(regs)
 
     async def _publish(self, topic: str, payload: str, retain: bool = False) -> None:
@@ -448,7 +457,8 @@ class NibePiRuntime:
         self._cancel_away_end()
         self._subscribed.clear()
         self._requested.clear()
-        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_TIBBER_MISSING)
+        for issue in (ISSUE_TIBBER_MISSING, ISSUE_PUMP_ALARM, ISSUE_NOT_HEATING):
+            ir.async_delete_issue(self.hass, DOMAIN, issue)
         for sys in self.systems.values():
             action = sys.lease.release_action()
             if action is not None:
@@ -1085,6 +1095,10 @@ class NibePiRuntime:
             self._capacity_step(now)
         except Exception:  # noqa: BLE001 - no guard is the old behaviour
             _LOGGER.exception("NibePi capacity step failed")
+        try:
+            self._warning_step(now)
+        except Exception:  # noqa: BLE001 - only warnings
+            _LOGGER.exception("NibePi alarm step failed")
         for sys in self.systems.values():
             try:
                 self._compute(sys, now)
@@ -1271,14 +1285,66 @@ class NibePiRuntime:
             _LOGGER.info("NibePi fireplace: %s -> %s (%s)", before, self.fireplace.phase, self.fireplace.source)
             self.optimizer.save_soon()
 
-    def _capacity_step(self, now: datetime) -> None:
-        timeout = self.opt(OPT_SENSOR_TIMEOUT)
+    def _fresh_value(self, reg: int, now: datetime) -> Optional[float]:
+        """The register's value, None when missing or stale."""
+        reading = self.readings.get(reg)
+        if reading is None or unusable(reading, now, self.opt(OPT_SENSOR_TIMEOUT)) is not None:
+            return None
+        return reading.value
+
+    def _warning_step(self, now: datetime) -> None:
+        """The pump's alarm and "not heating": log, and a repair issue."""
 
         def value(reg: int) -> Optional[float]:
-            reading = self.readings.get(reg)
-            if reading is None or unusable(reading, now, timeout) is not None:
-                return None
-            return reading.value
+            return self._fresh_value(reg, now)
+
+        alarm = self.pump_alarm
+        if alarm.update(now, value(REG_ALARM)):
+            if alarm.confirmed is None:
+                _LOGGER.info("NibePi: the pump's alarm is gone")
+                ir.async_delete_issue(self.hass, DOMAIN, ISSUE_PUMP_ALARM)
+            else:
+                text = alarm_text(alarm.confirmed)
+                _LOGGER.warning("NibePi: pump alarm %s: %s", alarm.confirmed, text)
+                self._raise_warning(ISSUE_PUMP_ALARM, {"code": str(alarm.confirmed), "text": self._nested(text)})
+        # The first climate system: BT2 is the pump's own supply.
+        regs = next(iter(self.systems.values())).registers
+        heating = self.not_heating
+        if heating.update(
+            now,
+            value(REG_COMPRESSOR_FREQ),
+            value(REG_ADDITION_STEPS),
+            value(regs["supply"]),
+            value(regs["calc_supply"]),
+            value(REG_DEGREE_MINUTES),
+            value(REG_OUTDOOR),
+        ):
+            reason = heating.reason()
+            if reason is None:
+                _LOGGER.info("NibePi: the pump heats again")
+                ir.async_delete_issue(self.hass, DOMAIN, ISSUE_NOT_HEATING)
+            else:
+                _LOGGER.warning("NibePi: the house is not being heated: %s", reason)
+                self._raise_warning(ISSUE_NOT_HEATING, {"reason": self._nested(reason)})
+
+    def _nested(self, text: Msg) -> str:
+        """``text`` in Home Assistant's language, inside a sentence."""
+        return text.render(lang_of(self.hass.config.language), nested=True)
+
+    def _raise_warning(self, issue: str, placeholders: Dict[str, str]) -> None:
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key=issue,
+            translation_placeholders=placeholders,
+        )
+
+    def _capacity_step(self, now: datetime) -> None:
+        def value(reg: int) -> Optional[float]:
+            return self._fresh_value(reg, now)
 
         if self.capacity.update(now, value(REG_COMPRESSOR_FREQ), value(REG_DEGREE_MINUTES), value(REG_PRIO)):
             _LOGGER.info("NibePi compressor capacity: %s", "saturated" if self.capacity.saturated else "free")

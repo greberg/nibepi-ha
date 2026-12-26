@@ -619,6 +619,12 @@
     "binary_sensor": {
       "gateway_online": {
         "name": "Gateway"
+      },
+      "pump_alarm": {
+        "name": "Pumplarm"
+      },
+      "not_heating": {
+        "name": "Värmer inte"
       }
     }
   },
@@ -700,6 +706,14 @@
     "legionella_failed": {
       "title": "Legionellacykeln slutfördes inte",
       "description": "NibePis legionellaskydd avslutade en cykel utan att BT7 nådde legionellatemperaturen ({result}). Det försöker igen om 12 timmar. Kontrollera att pumpen kan nå temperaturen (elpatron tillåten för varmvatten, stopptemperaturerna) och att BT7 rapporteras. Ärendet försvinner när BT7 nästa gång håller temperaturen."
+    },
+    "pump_alarm": {
+      "title": "Värmepumpen har larm {code}",
+      "description": "Värmepumpen visar larm {code}: {text}. Läs på pumpens display vad du ska göra; NibePi återställer inte larmet. Ärendet försvinner när pumpen inte längre har något larm."
+    },
+    "not_heating": {
+      "title": "Värmepumpen värmer inte huset",
+      "description": "Sedan minst en timme: {reason}. Kontrollera om pumpens display visar ett larm, att värme är tillåten i menyn och pumpens säkringar. Ärendet försvinner när kompressorn eller elpatronen har gått i 10 minuter, eller när huset inte längre behöver värme."
     }
   },
   "services": {

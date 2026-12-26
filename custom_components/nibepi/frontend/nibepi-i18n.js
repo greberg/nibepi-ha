@@ -39,6 +39,8 @@ const en = {
 
   // Alerts
   "alert.gateway_offline": "Gateway offline",
+  "alert.pump_alarm": "Pump alarm {code}: {text}",
+  "alert.not_heating": "The pump is not heating the house: {reason}",
   "alert.lease_error": "Curve offset lease error",
   "alert.lease_error_detail": "Curve offset lease error: {error}",
   "alert.model_confidence": "House model confidence is {confidence} while the optimiser is selected",
@@ -360,6 +362,8 @@ const sv = {
   "away.confirm_active": "Sätta {name} till Aktiv? NibePi skriver då till värmepumpen via lease.",
 
   "alert.gateway_offline": "Gateway frånkopplad",
+  "alert.pump_alarm": "Pumplarm {code}: {text}",
+  "alert.not_heating": "Pumpen värmer inte huset: {reason}",
   "alert.lease_error": "Fel i lease för kurvjustering",
   "alert.lease_error_detail": "Fel i lease för kurvjustering: {error}",
   "alert.model_confidence": "Husmodellens säkerhet är {confidence} men kostnadsoptimeraren är vald",

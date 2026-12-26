@@ -497,6 +497,8 @@ class NibePiClimateCard extends NibePiCard {
       `indoor_${s}`,
       "outdoor",
       "gateway_online",
+      "pump_alarm",
+      "not_heating",
       "away",
       "away_until",
       "fireplace",
