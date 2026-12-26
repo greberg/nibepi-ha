@@ -1024,6 +1024,7 @@ class OptimizerRuntime:
         choice, last_down = guard_choice(
             choice, rules.total, current, t_in, self.comfort(system, now).lower,
             models.fit.level if models is not None else "low", self.last_down.get(system), now,
+            saturated=self.rt.capacity.saturated,
         )
         if last_down is not None:
             self.last_down[system] = last_down

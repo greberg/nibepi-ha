@@ -42,6 +42,10 @@ class EnergyModel:
     brine_temp: float = 2.0
     cop_min: float = 1.5
     cop_max: float = 7.0
+    # The most heat the pump can give the house on average, kW (None: no
+    # limit known): its output at the top frequency less the share of the
+    # time it makes hot water (``optrun.fit_max_heat``).
+    max_heat_kw: Optional[float] = None
 
     def cop(self, t_supply: float, t_brine: Optional[float] = None) -> float:
         brine = self.brine_temp if t_brine is None else t_brine

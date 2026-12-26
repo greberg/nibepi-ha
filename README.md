@@ -163,6 +163,19 @@ kept. Lowering at expensive levels is unaffected. The price reason then
 reads "…, boost held: the compressor is at its top (90 Hz, −800 DM)";
 the state is in the diagnostics (`capacity`).
 
+The cost optimiser knows the limit in two ways:
+
+- **In the plan.** Every fit reads the pump's heat output from the whole
+  hours at its top frequency without hot water (at least 12 of them; the
+  median of the heat meter). Less the share of the time that goes to hot
+  water, that is the most heat a plan may count on (`max_heat_kw` on the
+  House model sensor, the fit in `max_heat_fit`). A boost beyond it stores
+  nothing in the plan, and a cold night is heated for beforehand. Needs
+  the heat meter and a single climate system.
+- **Live.** While the compressor is held as at its top (the rules above)
+  the optimiser may lower the offset but not raise it. Below the comfort
+  band or the hard floor, comfort still goes first.
+
 ### Prices from Tibber (default)
 
 The official Tibber integration has no price-list attributes; prices are
@@ -831,7 +844,8 @@ Per system:
   slab fit and the loop flow, unrecorded), `slab_capacity_kwh_per_k`,
   `planner` (`lagged` / `one_node`), `heat_loss_w_per_k`,
   `capacity_kwh_per_k`,
-  `emitter_kw_per_k`, `carnot_eta`, `confidence`, `sim_rmse`,
+  `emitter_kw_per_k`, `carnot_eta`, `max_heat_kw` (None: no limit known),
+  `max_heat_fit`, `confidence`, `sim_rmse`,
   `rel_se_b`, `data_hours`, `last_fit`, the fits of the emitter,
   efficiency and meter (`meter_share`: the regressed share, or with a heat
   pump meter its ratio to the pump's own power estimate), and the

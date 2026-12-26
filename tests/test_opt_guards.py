@@ -169,6 +169,17 @@ class GuardTest(unittest.TestCase):
         c, _ = guard_choice(choice(1), -1.0, -3.0, 21.4, 20.5, "medium", down3, T0 + timedelta(minutes=16))
         self.assertEqual(c.total, 1)
 
+    def test_not_raised_while_the_compressor_is_at_its_limit(self) -> None:
+        def total(want, current, t_in=21.0, rules=0.0):
+            c, _ = guard_choice(choice(want), rules, current, t_in, 20.5, "high", None, T0, saturated=True)
+            return c.total, code_of(c.reason)
+
+        self.assertEqual(total(3, 1.0), (1.0, "guard.capacity"))
+        self.assertEqual(total(0, 1.0)[0], 0)  # lowering is fine
+        self.assertEqual(total(1, 1.0)[0], 1)
+        # A cold room still gets at least what the rules give.
+        self.assertEqual(total(3, 0.0, t_in=20.3, rules=2.0), (2.0, "guard.comfort"))
+
     def test_floor_and_rules_pass_unchanged(self) -> None:
         floor = choice(5, SOURCE_FLOOR)
         self.assertIs(guard_choice(floor, -1.0, -1.0, 19.0, 20.5, "medium", None, T0)[0], floor)

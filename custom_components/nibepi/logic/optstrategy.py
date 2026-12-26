@@ -86,12 +86,15 @@ def guard_choice(
     level: str,
     last_down: Optional[datetime],
     now: datetime,
+    saturated: bool = False,
 ) -> Tuple[StrategyChoice, Optional[datetime]]:
     """The optimiser's total held to the guards; (choice, when the offset
     last went down). Only the optimiser's own offset is guarded: the rules
     and the comfort floor pass unchanged.
 
     - range: within ``range_steps(level)`` of the rules' total;
+    - capacity: not raised while the compressor is at its limit
+      (``capacity.Capacity``): it gives no more heat;
     - comfort: with the room below the band's lower edge, never colder
       than the rules (the floor further down is the gate's);
     - rate: down by at most one step per ``DOWN_EVERY``.
@@ -106,6 +109,8 @@ def guard_choice(
     held = clamp(total, rules_total - k, rules_total + k)
     if held != total:
         total, reason = held, msg("guard.range", steps=k)
+    if saturated and current is not None and target_value(total, current) > current:
+        total, reason = float(current), msg("guard.capacity")
     if t_in is not None and t_in < lower and total < rules_total:
         total, reason = rules_total, msg("guard.comfort", t_in=t_in, lower=lower)
     if current is not None and target_value(total, current) < current:

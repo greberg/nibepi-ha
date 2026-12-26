@@ -43,6 +43,7 @@ from __future__ import annotations
 import math
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta, tzinfo
+from statistics import median
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .inputs import ForecastPoint, PriceSlot
@@ -296,10 +297,12 @@ def fit_system(
         loop = fit_loop(rows, supply, hw, fit.model, float(emitter["value"]) if emitter.get("ok") else None)
     else:
         loop = {"ok": False, "reason": "the heat meter is shared by the climate systems", "hours": 0}
+    max_heat = fit_max_heat(rows) if single_system else dict(loop)
     c = curve_fit.curve
     return {
         "house": house_fit_dict(fit),
         "loop": loop,
+        "max_heat": max_heat,
         "curve": {
             "curve": c.curve,
             "bias": round(c.bias, 3),
@@ -440,6 +443,42 @@ def slab_now(
     """The planner's slab state now (``slab_estimate``), or None."""
     est = slab_estimate(rows, system, model, now, max_age_s)
     return est.state if est is not None else None
+
+
+TOP_SHARE = 0.98  # an hour's mean frequency at least this share of the top: full speed
+TOP_MIN_HZ = 50.0  # a lower top says nothing about the compressor's limit
+TOP_HOURS = 12  # full-speed hours before their heat counts as the limit
+
+
+def fit_max_heat(rows: Mapping[int, Mapping[str, float]]) -> Dict[str, Any]:
+    """The most heat the pump gives, from the hours at its top frequency.
+
+    The median of the heat meter over whole hours without hot water at
+    ``TOP_SHARE`` of the highest frequency seen while heating. A compressor
+    that modulates freely does not stay within 2 % of its highest speed for
+    ``TOP_HOURS`` hours; one at its limit does (5 Dec: 156 of 714 hours at
+    90 Hz, 7.6-8.0 kW in the middle half, at 32 °C as at 35 °C).
+
+    ``average_kw`` is what is left for the house around the hot water: the
+    pump cannot heat the floor meanwhile, and the planner does not model
+    those breaks.
+    """
+    hw = _hour_map(rows, "prio_hw")
+    hours = [(v["freq_hz"], v["heat_kwh"]) for hour, v in hourly(rows, ["freq_hz", "heat_kwh"])
+             if hour in hw and hw[hour] < HW_SHARE]
+    top = max((f for f, _ in hours), default=0.0)
+    if top < TOP_MIN_HZ:
+        return {"ok": False, "reason": "the compressor has not run fast", "hours": 0}
+    heat = sorted(q for f, q in hours if f >= TOP_SHARE * top)
+    out = {"hours": len(heat), "top_hz": round(top, 1)}
+    if len(heat) < TOP_HOURS:
+        return dict(out, ok=False, reason="too few hours at full speed (%d)" % len(heat))
+    kw = median(heat)
+    share = sum(hw.values()) / len(hw)
+    if kw <= 0.0 or share >= 1.0:
+        return dict(out, ok=False, reason="no heat measured at full speed")
+    return dict(out, ok=True, reason="ok", kw=round(kw, 2), hw_share=round(share, 3),
+                average_kw=round(kw * (1.0 - share), 2))
 
 
 METER_HEAT_PUMP = "heat_pump"
@@ -659,6 +698,11 @@ def models_for(setup: SystemSetup, fits: Optional[Mapping[str, Any]]) -> Models:
     emitter = data.get("emitter")
     if isinstance(emitter, Mapping) and emitter.get("ok"):
         energy = replace(energy, emitter_kw_per_k=float(emitter["value"]))
+        # Only with the emitter fitted on the same meter: then a meter that
+        # reads low is low in both and the limit still binds where it should.
+        limit = data.get("max_heat")
+        if isinstance(limit, Mapping) and limit.get("ok"):
+            energy = replace(energy, max_heat_kw=float(limit["average_kw"]))
     eta = (fits or {}).get("eta") if isinstance(fits, Mapping) else None
     if isinstance(eta, Mapping) and eta.get("ok"):
         energy = replace(energy, carnot_eta=float(eta["value"]))
@@ -689,6 +733,7 @@ def models_summary(models: Models) -> Dict[str, Any]:
         "capacity_kwh_per_k": round(models.capacity_kwh_per_k, 2),
         "emitter_kw_per_k": round(models.energy.emitter_kw_per_k, 4),
         "carnot_eta": round(models.energy.carnot_eta, 3),
+        "max_heat_kw": round(models.energy.max_heat_kw, 2) if models.energy.max_heat_kw is not None else None,
         "curve": asdict(models.curve),
         "fit_ok": fit.ok,
         "fit_reason": fit.reason,

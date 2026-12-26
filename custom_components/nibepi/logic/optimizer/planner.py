@@ -64,6 +64,24 @@ cost-to-go; the forward pass again replays the policy from the real
   target at the horizon's last outdoor temperature.
 - Energy: the pump's heat is the room's share plus what the slab stores,
   ``K_e ∫(T_f - T_in) dt + C_s ΔT_f`` (none while the slab coasts).
+
+The compressor's limit (``energy.max_heat_kw``)
+-----------------------------------------------
+
+A higher offset only gives more heat while the compressor has room to go
+faster. When a slot would take more than ``max_heat_kw``, the pump gives
+that and no more. Both house models are linear in the heat, so the state
+after a slot with the share ``r`` of the heat is exactly ``coasting + r x
+(uncapped - coasting)`` and no energy appears or vanishes. The planner
+then sees that a boost at full speed stores nothing, and that a cold
+night has to be heated for beforehand.
+
+Offsets beyond the limit all give the same heat, so what they cost
+decides (``_Ctx.cost_supply``). Up to the base offset the electricity is
+counted at the supply the pump reaches: equal, and the plan has no reason
+to go below the base, which would give away heat if the pump can do a
+little more than the limit says. Above the base it is counted at the
+supply asked for: a target out of reach only piles up degree minutes.
 """
 
 from __future__ import annotations
@@ -319,20 +337,38 @@ class _Ctx:
             value += (self.slab_ref - t_f) * self.slab_value
         return value
 
+    def cost_supply(self, offset: int, supply: float) -> float:
+        """The supply to count the COP at (see the module docstring)."""
+        cap = self.energy.max_heat_kw
+        if cap is None or offset > self.settings.base_offset:
+            return supply
+        return min(supply, self.comfort.target + cap / self.energy.emitter_kw_per_k)
+
     def transition(self, slot: HorizonSlot, offset: int, t: float, t_f: Optional[float] = None):
         """(t_end, supply, cop, heat_kwh, electric_kwh, t_f_end) for one slot."""
         h = slot.hours
         supply = self.curve.supply(slot.t_out, offset)
-        cop = self.energy.cop(supply, slot.t_brine)
+        cop = self.energy.cop(self.cost_supply(offset, supply), slot.t_brine)
+        cap = self.energy.max_heat_kw
         if self.lagged and t_f is not None:
             house = self.house
             free = house.a * slot.t_out + house.c * slot.solar + house.d
             t_end, f_end, heat = self.lag(h).step(t, t_f, free, supply)
             heat *= self.energy.emitter_kw_per_k
+            if cap is not None and heat > cap * h:
+                r = cap * h / heat
+                t_off, f_off = self.lag(h).coast(t, t_f, free)
+                t_end = t_off + r * (t_end - t_off)
+                f_end = f_off + r * (f_end - f_off)
+                heat = cap * h
             return t_end, supply, cop, heat, heat / cop, f_end
         t_end = self.house.step(t, slot.t_out, supply, slot.solar, h)
         if supply > t:
             heat = self.energy.emitter_kw_per_k * max(0.0, supply - 0.5 * (t + t_end)) * h
+            if cap is not None and heat > cap * h:
+                t_off = self.house.step(t, slot.t_out, t, slot.solar, h)
+                t_end = t_off + cap * h / heat * (t_end - t_off)
+                heat = cap * h
         else:
             heat = 0.0
         return t_end, supply, cop, heat, heat / cop, None
@@ -477,6 +513,8 @@ def plan_heating(
 
     a, b, c, d = house.a, house.b, house.c, house.d
     ke = energy.emitter_kw_per_k
+    # The compressor's limit in degree-hours of (supply - room).
+    cap_dt = energy.max_heat_kw / ke if energy.max_heat_kw is not None else math.inf
 
     terminal = [ctx.terminal(t) for t in grid]
     values: List[List[List[float]]] = [None] * (len(slots) + 1)  # type: ignore[list-item]
@@ -501,16 +539,21 @@ def plan_heating(
         for ai, off in enumerate(actions):
             supply = curve.supply(slot.t_out, off)
             eq_on = (free + b * supply) / (a + b)
-            unit = slot.price * ke * h / energy.cop(supply, slot.t_brine)
+            unit = slot.price * ke * h / energy.cop(ctx.cost_supply(off, supply), slot.t_brine)
+            cap_cost = unit * cap_dt
             vn = nxt[ai]
             row = [0.0] * n_grid
             for i in range(n_grid):
                 t = grid[i]
                 if supply > t:
                     tn = eq_on + (t - eq_on) * al_on
-                    cost = unit * (supply - 0.5 * (t + tn))
-                    if cost < 0.0:
-                        cost = 0.0
+                    lift = supply - 0.5 * (t + tn)
+                    if lift > cap_dt:
+                        toff = eq_off + (t - eq_off) * al_off
+                        tn = toff + cap_dt / lift * (tn - toff)
+                        cost = cap_cost
+                    else:
+                        cost = unit * lift if lift > 0.0 else 0.0
                 else:
                     tn = eq_off + (t - eq_off) * al_off
                     cost = 0.0
@@ -623,6 +666,8 @@ def _plan_lagged(
     ke = energy.emitter_kw_per_k
     a_, c_, d_ = house.a, house.c, house.d
     td = house.drain_h
+    # The compressor's limit in degrees of (slab - room) it can hold.
+    cap_dt = energy.max_heat_kw / ke if energy.max_heat_kw is not None else math.inf
     # (hours, free, eq_coast, charge matrix, coast matrix, [(supply, eq_in, unit)], comfort constants)
     per_slot = []
     sup_lo: List[float] = []
@@ -633,7 +678,7 @@ def _plan_lagged(
         acts = []
         for off in actions:
             supply = curve.supply(slot.t_out, off)
-            unit = slot.price * ke / energy.cop(supply, slot.t_brine)
+            unit = slot.price * ke / energy.cop(ctx.cost_supply(off, supply), slot.t_brine)
             acts.append((supply, (free + lag.b * supply) / lag.k, unit))
         cs = ctx.comforts[len(per_slot)]
         per_slot.append((slot.hours, free, free / a_, lag.charge, lag.drain, acts,
@@ -653,6 +698,8 @@ def _plan_lagged(
             for i in blocks[k - 1]:
                 lo = min(lo, sup_lo[i])
                 hi = max(hi, sup_hi[i])
+                # At its limit the pump may not hold even the lowest supply.
+                lo = min(lo, g_lo + cap_dt)
         f_lo = max(g_lo, lo - step_f)
         f_hi = max(f_lo + step_f, hi + step_f)
         n_f = int(math.ceil((f_hi - f_lo) / step_f)) + 1
@@ -687,6 +734,15 @@ def _plan_lagged(
                     coasting = True
             if not coasting:
                 heat = 0.5 * (tf + nf - ti - ni) * h + td * (nf - tf)
+                if heat > cap_dt * h:
+                    r = cap_dt * h / heat
+                    di2 = ti - eqd
+                    df2 = tf - eqd
+                    co = eqd + dm[0] * di2 + dm[1] * df2
+                    ni = co + r * (ni - co)
+                    co = eqd + dm[2] * di2 + dm[3] * df2
+                    nf = co + r * (nf - co)
+                    heat = cap_dt * h
                 if heat > 0.0:
                     cost += unit * heat
             dev = ni - tgt

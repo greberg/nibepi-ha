@@ -850,7 +850,7 @@ class HouseModelSensor(_SystemSensor):
     _attr_options = ["prior", "low", "medium", "high"]
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _unrecorded_attributes = frozenset(
-        {"curve", "prior", "emitter_fit", "eta_fit", "meter_share", "history", "bt3_fit", "loop_fit", I18N}
+        {"curve", "prior", "emitter_fit", "eta_fit", "meter_share", "history", "bt3_fit", "loop_fit", "max_heat_fit", I18N}
     )
 
     def __init__(self, runtime: NibePiRuntime, system: str) -> None:
@@ -884,6 +884,7 @@ class HouseModelSensor(_SystemSensor):
                 "slab_fit_source": house_fit.get("slab_source"),
                 "bt3_fit": house_fit.get("bt3"),
                 "loop_fit": system_fits.get("loop"),
+                "max_heat_fit": system_fits.get("max_heat"),
                 "last_fit": fits.get("fitted_at"),
                 "fit_error": optimizer.fit_error,
                 "prior": system_fits.get("prior"),
