@@ -42,6 +42,8 @@ export const SYSTEM_KEYS = [
   "price_offset",
   "weather_offset",
   "pump_offset",
+  "manual_offset",
+  "manual_resume",
   "lease_state",
   "rmu_lease_state",
   "optimiser_plan",
@@ -704,8 +706,8 @@ export function contributions(planned, optimiserOffset, loc) {
     items = [
       {
         key: "optimiser",
-        label: t(loc, source === "comfort_floor" ? "part.comfort_floor" : "part.optimiser"),
-        value: toNumber(optimiserOffset ?? attrs.total),
+        label: t(loc, source === "comfort_floor" ? "part.comfort_floor" : source === "manual" ? "part.manual" : "part.optimiser"),
+        value: toNumber(source === "manual" ? attrs.total : optimiserOffset ?? attrs.total),
         reason: attrText(loc, attrs, "strategy_reason"),
       },
       { key: "rules", label: t(loc, "part.rules"), value: toNumber(attrs.rules_total), reason: "" },
@@ -749,6 +751,16 @@ export function climateAlerts(hass, ids, system, loc) {
   if (lease?.state === "error") {
     const err = lease.attributes?.error ? leaseErrorText(toLoc(loc).lang, lease.attributes.error) : null;
     alerts.push({ level: "error", text: err ? t(loc, "alert.lease_error_detail", { error: err }) : t(loc, "alert.lease_error"), key: sysKey("lease_state", system) });
+  }
+  const manual = st(sysKey("manual_offset", system));
+  if (manual?.state === "on") {
+    const a = manual.attributes || {};
+    const signed = (v) => formatSigned(toNumber(v), 0, loc);
+    alerts.push({
+      level: "warning",
+      text: t(loc, "alert.manual_offset", { value: signed(a.value), before: signed(a.instead_of), until: formatClock(parseTime(a.until), loc) }),
+      key: sysKey("manual_offset", system),
+    });
   }
   const strategy = st(sysKey("strategy", system));
   const model = st(sysKey("house_model", system));

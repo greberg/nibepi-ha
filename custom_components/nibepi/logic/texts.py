@@ -342,6 +342,11 @@ CATALOGUE: Dict[str, Tuple[str, str]] = {
         "no heat is made and the degree minutes are at {dm:.0f}",
         "ingen värme görs och gradminuterna är {dm:.0f}",
     ),
+    # -- offset changed on the pump (logic/manualoffset.py) ------------------
+    "manual.held": (
+        "offset {value:+d} set on the pump, kept until {until}",
+        "förskjutning {value:+d} ställd på pumpen, behålls till {until}",
+    ),
     # -- strategy and optimiser gate (optstrategy.py, optimizer/gate.py) -------
     "strategy.rules": ("rules", "regler"),
     "strategy.not_ready": ("optimiser not ready: no plan yet", "optimeraren är inte redo: ingen plan än"),

@@ -40,6 +40,7 @@ STRATEGIES = (STRATEGY_RULES, STRATEGY_OPTIMISER)
 SOURCE_RULES = "rules"
 SOURCE_OPTIMISER = "optimiser"
 SOURCE_FLOOR = "comfort_floor"
+SOURCE_MANUAL = "manual"  # changed on the pump, kept for a while (logic/manualoffset.py)
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,19 @@ def apply_choice(rules: CurvePlan, choice: StrategyChoice, current: Optional[flo
         return rules
     target = target_value(choice.total, current)
     return replace(rules, total=choice.total, target=target, write=current is None or target != current)
+
+
+def hold_choice(
+    plan: CurvePlan, choice: Optional[StrategyChoice], value: int, until: str
+) -> Optional[Tuple[CurvePlan, StrategyChoice]]:
+    """The plan with the offset set on the pump instead; None when the
+    comfort floor asks for more heat than that (the hold then ends).
+    ``until``: local time, for the reason."""
+    if choice is not None and choice.source == SOURCE_FLOOR and plan.target > value:
+        return None
+    strategy = choice.strategy if choice is not None else STRATEGY_RULES
+    held = StrategyChoice(strategy, SOURCE_MANUAL, float(value), msg("manual.held", value=value, until=until))
+    return replace(plan, total=float(value), target=value, write=False), held
 
 
 def offset_at(steps: Sequence, when: datetime) -> Optional[int]:

@@ -373,6 +373,9 @@ class OptimizerRuntime:
         self.watch.load(data.get("watch"))
         self.rt.fireplace.load(data.get("fireplace"))
         self.rt.capacity.load(data.get("capacity"))
+        manual = data.get("manual_offset")
+        for system, sys in self.rt.systems.items():
+            sys.manual.load(manual.get(system) if isinstance(manual, dict) else None)
         self.meter_corrections = metercorr.load(data.get("meter_corrections"))
 
     def _store_data(self) -> Dict[str, Any]:
@@ -386,6 +389,7 @@ class OptimizerRuntime:
             "watch": self.watch.to_dict(),
             "fireplace": self.rt.fireplace.to_dict(),
             "capacity": self.rt.capacity.to_dict(),
+            "manual_offset": {system: sys.manual.to_dict() for system, sys in self.rt.systems.items()},
             "meter_corrections": [list(c) for c in self.meter_corrections],
         }
 
@@ -908,6 +912,7 @@ class OptimizerRuntime:
             return
         _LOGGER.info("NibePi %s heating strategy %s -> %s", system, self.strategy.get(system), strategy)
         self.strategy[system] = strategy
+        self.rt.end_manual(system)
         self.request_plan()
 
     def normal_comfort(self, system: str) -> ComfortSettings:

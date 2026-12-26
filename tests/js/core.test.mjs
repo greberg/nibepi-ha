@@ -311,6 +311,10 @@ test("climate alerts: pump alarm and not heating", () => {
     ["error", "not_heating", "The pump is not heating the house: no heat is made and the supply is 6.2 K below its target"],
   ]);
   assert.match(climateAlerts(hass, ids, "s1", "sv")[1].text, /^Pumpen värmer inte huset: ingen värme görs .* 6,2 K/);
+  hass.states = { mo: { state: "on", attributes: { value: 3, instead_of: -2, until: iso(NOW + 3600000) } } };
+  const [held] = climateAlerts(hass, { manual_offset_s1: "mo" }, "s1", "en");
+  assert.deepEqual([held.level, held.key], ["warning", "manual_offset_s1"]);
+  assert.match(held.text, /changed on the pump from .2 to \+3; kept until \d/);
   // A passing alarm has a code but is not on.
   hass.states = { pa: { state: "off", attributes: { code: 163 } }, nh: { state: "unknown" } };
   assert.deepEqual(climateAlerts(hass, ids, "s1", "en"), []);

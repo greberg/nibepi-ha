@@ -18,11 +18,20 @@
         "state": {
           "on": "mdi:radiator-off"
         }
+      },
+      "manual_offset": {
+        "default": "mdi:hand-back-right-off-outline",
+        "state": {
+          "on": "mdi:hand-back-right"
+        }
       }
     },
     "button": {
       "hw_legionella_run": {
         "default": "mdi:water-thermometer"
+      },
+      "manual_resume": {
+        "default": "mdi:play-circle-outline"
       }
     },
     "number": {

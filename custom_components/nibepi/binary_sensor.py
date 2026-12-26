@@ -1,5 +1,6 @@
 """Gateway online (``<prefix>status``, retained, LWT; live ``gateway/state``),
-and the two warnings: the pump's alarm and "not heating" (logic/alarm.py).
+the two warnings: the pump's alarm and "not heating" (logic/alarm.py), and an
+offset set on the pump that is being kept (logic/manualoffset.py).
 
 The gateway sensor's ``entities`` attribute is the map the NibePi cards resolve entities
 with (logic/cards.py).
@@ -26,7 +27,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: NibePiConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     runtime = entry.runtime_data
-    async_add_entities([GatewayOnline(runtime), PumpAlarmSensor(runtime), NotHeatingSensor(runtime)])
+    entities = [GatewayOnline(runtime), PumpAlarmSensor(runtime), NotHeatingSensor(runtime)]
+    entities.extend(ManualOffsetSensor(runtime, system) for system in runtime.systems)
+    async_add_entities(entities)
 
 
 class GatewayOnline(NibePiEntity, BinarySensorEntity):
@@ -120,3 +123,18 @@ class NotHeatingSensor(NibePiEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
         return self.localised(self.runtime.not_heating.attributes())
+
+
+class ManualOffsetSensor(NibePiEntity, BinarySensorEntity):
+    """On while an offset somebody set on the pump is kept."""
+
+    def __init__(self, runtime, system: str) -> None:
+        super().__init__(runtime, "manual_offset", system)
+
+    @property
+    def is_on(self) -> bool:
+        return self.runtime.systems[self.system].manual.active
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        return self.runtime.systems[self.system].manual.to_dict()

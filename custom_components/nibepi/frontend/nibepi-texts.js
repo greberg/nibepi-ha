@@ -121,6 +121,7 @@ export const TEXTS = {
   "alarm.unknown": ["see the alarm on the pump's display", "se larmet på pumpens display"],
   "heating.no_heat": ["no heat is made and the supply is {gap:.1f} K below its target", "ingen värme görs och framledningen är {gap:.1f} K under sitt mål"],
   "heating.no_heat_dm": ["no heat is made and the degree minutes are at {dm:.0f}", "ingen värme görs och gradminuterna är {dm:.0f}"],
+  "manual.held": ["offset {value:+d} set on the pump, kept until {until}", "förskjutning {value:+d} ställd på pumpen, behålls till {until}"],
   "strategy.rules": ["rules", "regler"],
   "strategy.not_ready": ["optimiser not ready: no plan yet", "optimeraren är inte redo: ingen plan än"],
   "strategy.not_used": ["optimiser not used: {reason}", "optimeraren används inte: {reason}"],

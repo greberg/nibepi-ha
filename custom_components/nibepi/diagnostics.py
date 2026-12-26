@@ -67,6 +67,7 @@ def _systems(runtime: NibePiRuntime) -> Dict[str, Any]:
             "plan": sys.plan,
             "rules_plan": sys.rules_plan,
             "choice": optimizer.choices.get(system),
+            "manual_offset": runtime.systems[system].manual.to_dict(),
             "gate": optimizer.gates.get(system),
             "watch": {"last": optimizer.watch.last.get(system),
                       "pause": optimizer.watch.to_dict().get(system),

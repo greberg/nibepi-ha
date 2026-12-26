@@ -98,6 +98,7 @@ from .const import (
     OPT_METER_SCOPE,
     OPT_OPT_MIN_LEVEL,
     OPT_LEARN_STEPS,
+    OPT_MANUAL_HOLD,
     OPT_FIRE_DETECT,
     OPT_FIRE_ENTITY,
     OPT_PRICE_ENTITY,
@@ -589,6 +590,7 @@ class NibePiOptionsFlow(_NibePiSteps, OptionsFlow):
         schema = vol.Schema(
             {
                 _required(OPT_SENSOR_TIMEOUT, current, SHARED_DEFAULTS): _number(0, 1440, 1),
+                _required(OPT_MANUAL_HOLD, current, SHARED_DEFAULTS): _number(0, 72, 1),
                 vol.Required(OPT_PRICE_SOURCE, default=self._source_value()): self._source_selector(),
                 _required(OPT_PRICE_UNIT_FACTOR, current, SHARED_DEFAULTS): _number(0.001, 100000, 0.001),
                 _required(OPT_PRICE_TIME_WINDOW, current, SHARED_DEFAULTS): _number(1, 48, 1),

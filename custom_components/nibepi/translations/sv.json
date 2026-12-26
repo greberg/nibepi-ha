@@ -138,13 +138,15 @@
           "wind_factor_e": "Vindfaktor öster",
           "sun_enable": "Solfaktor",
           "sun_clear": "Solfaktor, klart",
-          "sun_half_clear": "Solfaktor, halvklart"
+          "sun_half_clear": "Solfaktor, halvklart",
+          "manual_hold_hours": "Behåll en förskjutning som ställts på pumpen (h, 0 = återställ direkt)"
         },
         "data_description": {
           "sensor_timeout": "Ett inne- eller utevärde som är äldre än så räknas som saknat och dess del blir 0.",
           "price_source": "Tibber: priser från åtgärden tibber.get_prices. Prissensor: en Nordpool- eller liknande sensor med priserna i sina attribut. Ingen: prisdelen bidrar med 0.",
           "price_unit_factor": "100 när priserna är i kr/kWh (Tibber, de flesta sensorer), 1 när de är i öre/kWh.",
-          "price_very_cheap_below": "Ange båda gränserna för att ersätta optimerarens nivå."
+          "price_very_cheap_below": "Ange båda gränserna för att ersätta optimerarens nivå.",
+          "manual_hold_hours": "När någon ändrar kurvförskjutningen på pumpen eller i myUplink medan NibePi styr behålls det värdet så här länge. Knappen Återuppta styrning avslutar tidigare."
         }
       },
       "tibber_warning": {
@@ -334,6 +336,9 @@
     "button": {
       "hw_legionella_run": {
         "name": "Kör legionellacykel nu"
+      },
+      "manual_resume": {
+        "name": "Återuppta styrning {system}"
       }
     },
     "number": {
@@ -625,6 +630,9 @@
       },
       "not_heating": {
         "name": "Värmer inte"
+      },
+      "manual_offset": {
+        "name": "Förskjutning ställd på pumpen {system}"
       }
     }
   },

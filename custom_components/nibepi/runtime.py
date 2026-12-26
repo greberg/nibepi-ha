@@ -78,6 +78,7 @@ from .const import (
     OPT_HW_LEGIONELLA_WINDOW,
     OPT_INDOOR_ENTITY,
     OPT_INDOOR_FACTOR,
+    OPT_MANUAL_HOLD,
     OPT_PRICE_ENTITY,
     OPT_PRICE_GUARD,
     OPT_PRICE_MIN_SPREAD,
@@ -141,6 +142,8 @@ from .logic.away import (
 from .logic.away import start as away_start
 from .logic.capacity import REG_DEGREE_MINUTES, Capacity, hold_boost
 from .logic.gateway import STATUS_TIMEOUT, device_sw_version, gateway_online, gateway_version, status_hint
+from .logic.manualoffset import ManualOffset, written_value
+from .logic.optstrategy import hold_choice
 from .logic.registers import came_online, registers_to_request
 from .logic.hwcontrol import (
     FEATURE_DEFAULTS,
@@ -236,6 +239,8 @@ class SystemRuntime:
     healthy: bool = True
     error: Optional[str] = None
     last_action: Optional[str] = None
+    # An offset somebody set on the pump, kept for a while.
+    manual: ManualOffset = field(default_factory=ManualOffset)
     # RMU40 room temperature feed (own switch, independent of mode).
     rmu_enabled: bool = False
     rmu_room: Optional[RoomTemperature] = None
@@ -755,6 +760,7 @@ class NibePiRuntime:
             await self.async_set_away(True)
 
     def _away_changed(self) -> None:
+        self.end_manual()
         self._notify()
         if self.started is not None:
             self.entry.async_create_background_task(self.hass, self.async_tick(), "nibepi tick")
@@ -1181,7 +1187,9 @@ class NibePiRuntime:
             sys.decisions = {}
             sys.plan = None
             sys.rules_plan = None
+            sys.manual.end()
             return
+        self._manual_step(sys, now)
         timeout = self.opt(OPT_SENSOR_TIMEOUT)
         indoor = self._indoor_control(sys)
         away = self.away_rules(now)
@@ -1251,10 +1259,64 @@ class NibePiRuntime:
         try:
             # Heating strategy "optimiser": its offset replaces the sum
             # while the gate allows it.
-            sys.plan = self.optimizer.decide(sys.system, now, rules, reference, active=sys.mode == MODE_ACTIVE)
+            sys.plan = self.optimizer.decide(sys.system, now, rules, reference, active=sys.mode == MODE_ACTIVE and not sys.manual.active)
         except Exception:  # noqa: BLE001 - fall back to the rules
             _LOGGER.exception("NibePi %s optimiser decision failed; using the rules", sys.system)
             sys.plan = rules
+        if sys.manual.active:
+            self._hold_manual(sys)
+
+    def _manual_step(self, sys: SystemRuntime, now: datetime) -> None:
+        """Notice an offset set on the pump itself (logic/manualoffset.py)."""
+        manual = sys.manual
+        if sys.mode != MODE_ACTIVE:
+            if manual.end():
+                self.optimizer.save_soon()
+            return
+        written = written_value(sys.lease.remote, OWNER)
+        hours = to_float(self.opt(OPT_MANUAL_HOLD)) or 0.0
+        event = manual.update(now, written, self.readings.get(sys.registers["offset"]), hours)
+        if event == "changed":
+            _LOGGER.warning(
+                "NibePi %s: the curve offset was changed on the pump, %s -> %s; kept until %s",
+                sys.system, manual.instead_of, manual.value, self._local_time(manual.until),
+            )
+        elif event == "ended":
+            _LOGGER.info("NibePi %s: the offset set on the pump is no longer kept", sys.system)
+        if event is not None:
+            self.optimizer.save_soon()
+            self.optimizer.request_plan()
+
+    @staticmethod
+    def _local_time(when: Optional[datetime]) -> str:
+        return dt_util.as_local(when).strftime("%H:%M") if when is not None else "?"
+
+    def _hold_manual(self, sys: SystemRuntime) -> None:
+        manual = sys.manual
+        if sys.plan is None or manual.value is None:
+            return
+        choices = self.optimizer.choices
+        held = hold_choice(sys.plan, choices.get(sys.system), manual.value, self._local_time(manual.until))
+        if held is None:
+            _LOGGER.warning("NibePi %s: below the comfort floor; the offset set on the pump is not kept", sys.system)
+            manual.end()
+            self.optimizer.save_soon()
+            return
+        sys.plan, choices[sys.system] = held
+
+    def end_manual(self, system: Optional[str] = None) -> bool:
+        """Stop keeping an offset set on the pump (one system, or all)."""
+        ended = [s for s in self.systems.values() if system in (None, s.system) and s.manual.end()]
+        if ended:
+            self.optimizer.save_soon()
+        return bool(ended)
+
+    async def async_resume_control(self, system: str) -> None:
+        """The "Resume control" button."""
+        if self.end_manual(system):
+            _LOGGER.info("NibePi %s: control resumed", system)
+            await self.async_tick()
+            self.optimizer.request_plan()
 
     # -- inputs -----------------------------------------------------------
 

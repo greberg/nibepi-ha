@@ -1,4 +1,5 @@
-"""Button: run a legionella cycle now (hot water mode active only)."""
+"""Buttons: run a legionella cycle now (hot water mode active only), and
+resume control after an offset was set on the pump."""
 
 from __future__ import annotations
 
@@ -13,7 +14,10 @@ from .entity import NibePiEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: NibePiConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([LegionellaRunButton(entry.runtime_data)])
+    runtime = entry.runtime_data
+    entities: list = [LegionellaRunButton(runtime)]
+    entities.extend(ResumeControlButton(runtime, system) for system in runtime.systems)
+    async_add_entities(entities)
 
 
 class LegionellaRunButton(NibePiEntity, ButtonEntity):
@@ -25,3 +29,13 @@ class LegionellaRunButton(NibePiEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.runtime.async_run_legionella()
+
+
+class ResumeControlButton(NibePiEntity, ButtonEntity):
+    """Stops keeping an offset set on the pump; nothing to do otherwise."""
+
+    def __init__(self, runtime, system: str) -> None:
+        super().__init__(runtime, "manual_resume", system)
+
+    async def async_press(self) -> None:
+        await self.runtime.async_resume_control(self.system)

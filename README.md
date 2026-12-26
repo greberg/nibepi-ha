@@ -106,6 +106,7 @@ Shared:
 | Option | Default | Notes |
 |---|---|---|
 | Sensor timeout | 60 min | 0 disables the check (as `config.home.sensor_timeout`) |
+| Keep an offset set on the pump | 6 h | see [Offset changed on the pump](#offset-changed-on-the-pump); 0 puts it back at once |
 | Price source | Tibber | a Tibber integration, a price sensor (attributes) or none, see below; none makes the price component contribute 0 |
 | Tibber home | - | nickname of the home in the Tibber app; only asked with several homes |
 | Price sensor | - | only for the price sensor source |
@@ -141,6 +142,24 @@ Per climate system:
 
 The defaults are Node-RED's. When migrating, copy your values from the
 gateway's `config.json` (`price`, `weather`, `indoor`, `home` sections).
+
+### Offset changed on the pump
+
+In `active` mode somebody may still change the curve offset on the pump's
+display or in myUplink. NibePi notices when the pump reports another
+value than the one last written, in two readings at least 90 seconds
+apart. The value is then **kept for 6 hours** (an option), and control
+goes on after that. Meanwhile:
+
+- *Offset set on the pump* is on, with `value`, `instead_of`, `since` and
+  `until` (`last` keeps the latest change), and the Climate card says so;
+- *Planned curve offset* shows the value with `source: manual`, and the
+  time does not count as steered by the optimiser.
+
+*Resume control* (a button, also on the Climate card) ends it at once. So
+does a change of mode, strategy or Away, and the optimiser's comfort
+floor when it needs more heat. With 0 hours the change is put back within
+a few minutes. A change in `shadow` or `off` mode is left alone.
 
 ### Price boost and the compressor's capacity
 
@@ -1328,6 +1347,8 @@ Hot water:
   last_result_code (`done`, `cancelled`, `aborted: timeout`, `aborted: BT7
   missing or stale`), last_result_at, retry_after); see [Legionella guard](#legionella-guard)
 - `button` Run legionella cycle now
+- per system: `binary_sensor` Offset set on the pump, `button` Resume
+  control (see [Offset changed on the pump](#offset-changed-on-the-pump))
 
 The Gateway sensor is on when `<prefix>status` says `online` or a live
 `gateway/state` arrived in the last 3 minutes, and off when the status

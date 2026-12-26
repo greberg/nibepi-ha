@@ -34,7 +34,7 @@ from .logic.legionella import REG_LUX_STOP, result_text
 from .logic.lease import MODE_ACTIVE, LeaseManager
 from .logic.optcost import summary as cost_summary
 from .logic.optrun import models_summary
-from .logic.optstrategy import SOURCE_RULES, offset_at
+from .logic.optstrategy import SOURCE_MANUAL, SOURCE_RULES, offset_at
 from .logic.price import LEVELS
 from .logic.texts import code_of, codes, msg
 from .logic.pump import (
@@ -598,7 +598,9 @@ class OptimiserPlanSensor(_SystemSensor):
         choice = optimizer.choices.get(system)
         models = optimizer.models.get(system)
         applied = (
-            choice is not None and choice.source != SOURCE_RULES and self.sys.mode == MODE_ACTIVE
+            choice is not None
+            and choice.source not in (SOURCE_RULES, SOURCE_MANUAL)
+            and self.sys.mode == MODE_ACTIVE
         )
         attrs: Dict[str, Any] = {
             "strategy": optimizer.strategy.get(system),

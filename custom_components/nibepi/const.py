@@ -64,6 +64,7 @@ FORECAST_REFRESH_SECONDS = 30 * 60
 
 # Options: shared
 OPT_SENSOR_TIMEOUT = "sensor_timeout"
+OPT_MANUAL_HOLD = "manual_hold_hours"
 OPT_PRICE_SOURCE = "price_source"
 OPT_TIBBER_HOME = "tibber_home"
 # Informational: tibber.get_prices always uses Tibber's first config entry.
@@ -284,6 +285,7 @@ def away_store_key(entry_id: str) -> str:
 
 SHARED_DEFAULTS: Dict[str, Any] = {
     OPT_SENSOR_TIMEOUT: 60,
+    OPT_MANUAL_HOLD: 6,
     OPT_PRICE_UNIT_FACTOR: 100.0,
     OPT_PRICE_TIME_WINDOW: 12,
     OPT_PRICE_MIN_SPREAD: 20.0,

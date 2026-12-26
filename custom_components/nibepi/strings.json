@@ -138,13 +138,15 @@
           "wind_factor_e": "Wind factor east",
           "sun_enable": "Sun factor",
           "sun_clear": "Sun factor, clear sky",
-          "sun_half_clear": "Sun factor, partly cloudy"
+          "sun_half_clear": "Sun factor, partly cloudy",
+          "manual_hold_hours": "Keep an offset set on the pump (h, 0 = put back at once)"
         },
         "data_description": {
           "sensor_timeout": "An indoor or outdoor value older than this counts as missing and its component gives 0.",
           "price_source": "Tibber: prices from the tibber.get_prices action. Price sensor entity: a Nordpool or similar sensor with the prices in its attributes. None: the price component contributes 0.",
           "price_unit_factor": "100 when prices are in SEK/kWh (Tibber, most sensors), 1 when they are in öre/kWh.",
-          "price_very_cheap_below": "Set both thresholds to replace the optimiser's level."
+          "price_very_cheap_below": "Set both thresholds to replace the optimiser's level.",
+          "manual_hold_hours": "When somebody changes the curve offset on the pump or in myUplink while NibePi steers it, that value is kept this long. The Resume control button ends it sooner."
         }
       },
       "tibber_warning": {
@@ -334,6 +336,9 @@
     "button": {
       "hw_legionella_run": {
         "name": "Run legionella cycle now"
+      },
+      "manual_resume": {
+        "name": "Resume control {system}"
       }
     },
     "number": {
@@ -625,6 +630,9 @@
       },
       "not_heating": {
         "name": "Not heating"
+      },
+      "manual_offset": {
+        "name": "Offset set on the pump {system}"
       }
     }
   },

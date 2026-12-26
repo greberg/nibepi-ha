@@ -387,6 +387,13 @@ class NibePiCard extends HTMLElement {
     )}"><ha-icon icon="${burning ? "mdi:fireplace" : "mdi:fireplace-off"}"></ha-icon>${esc(text)}</button>${end}${held}</div>`;
   }
 
+  // Ends the hold of an offset set on the pump.
+  resumeChip() {
+    const key = this.sk("manual_resume");
+    if (this.st(this.sk("manual_offset"))?.state !== "on" || !this._ids?.[key]) return "";
+    return `<div class="chips"><button class="chip" data-press="${esc(key)}"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${esc(this.t("climate.resume"))}</button></div>`;
+  }
+
   alertList(alerts) {
     return alerts
       .map(
@@ -399,9 +406,11 @@ class NibePiCard extends HTMLElement {
   }
 
   _onClick(ev) {
-    const target = ev.composedPath().find((el) => el.dataset && (el.dataset.more || el.dataset.select || el.dataset.toggle || el.dataset.fireend));
+    const target = ev.composedPath().find((el) => el.dataset && (el.dataset.more || el.dataset.select || el.dataset.toggle || el.dataset.fireend || el.dataset.press));
     if (!target) return;
-    if (target.dataset.fireend) {
+    if (target.dataset.press) {
+      this._hass.callService("button", "press", { entity_id: this._ids[target.dataset.press] });
+    } else if (target.dataset.fireend) {
       const s = this.st(target.dataset.fireend);
       if (s) this._hass.callService("switch", "turn_off", { entity_id: s.entity_id || this._ids[target.dataset.fireend] });
     } else if (target.dataset.toggle) {
@@ -502,7 +511,7 @@ class NibePiClimateCard extends NibePiCard {
       "away",
       "away_until",
       "fireplace",
-      ...["planned_offset", "pump_offset", "optimiser_plan", "mode", "strategy", "lease_state", "house_model", "rmu_feed", "rmu_lease_state", "indoor_offset"].map(
+      ...["planned_offset", "pump_offset", "manual_offset", "optimiser_plan", "mode", "strategy", "lease_state", "house_model", "rmu_feed", "rmu_lease_state", "indoor_offset"].map(
         (k) => sysKey(k, s),
       ),
     ]
@@ -587,6 +596,7 @@ class NibePiClimateCard extends NibePiCard {
 
     return `<div class="content">
       ${alerts ? `<div class="alerts">${alerts}</div>` : ""}
+      ${this.resumeChip()}
       ${temps}
       <div class="divider"></div>
       ${offsets}${reason}
