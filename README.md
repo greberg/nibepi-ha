@@ -137,7 +137,7 @@ Per climate system:
 | Offsets per price level | 0 | `heat_very_cheap_sN` ... `heat_very_expensive_sN` |
 | Price guard, margin | off, 0 | `enable_temp_sN`, `temp_low_sN` |
 | Forecast hours ahead | 6 | `hours_sN` |
-| Comfort band below / above the setpoint | 0.5 / 1.0 °C | cost optimiser |
+| Comfort band below / above the setpoint | 0.5 / 1.0 °C | cost optimiser; the upper edge is also the [ceiling for price boosts](#price-boost-and-the-room-temperature) |
 | Hard floor below the setpoint | 1.5 °C | cost optimiser: below it, heat whatever the price |
 
 The defaults are Node-RED's. When migrating, copy your values from the
@@ -160,6 +160,18 @@ goes on after that. Meanwhile:
 does a change of mode, strategy or Away, and the optimiser's comfort
 floor when it needs more heat. With 0 hours the change is put back within
 a few minutes. A change in `shadow` or `off` mode is left alone.
+
+### Price boost and the room temperature
+
+A positive offset at a cheap price level is held at 0 while the room is at
+or above the top of its comfort band (setpoint + *Comfort band above*,
+1.0 °C by default), and comes back 0.2 °C below it. More heat would only
+make the room too warm. While Away the lowered setpoint counts, and
+during a fire the temperature from before it. Lowering at expensive
+levels is unaffected, and without a usable indoor temperature the boost
+applies as set. The price reason then reads "…, boost held: indoor 22.1
+has reached the comfort band's top 22.0"; `held_boost` and
+`boost_ceiling` are attributes of *Price offset*.
 
 ### Price boost and the compressor's capacity
 

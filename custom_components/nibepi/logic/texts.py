@@ -80,6 +80,10 @@ CATALOGUE: Dict[str, Tuple[str, str]] = {
         "{reason}, boost held: the compressor is at its top ({freq:.0f} Hz, {dm:.0f} DM)",
         "{reason}, höjningen pausad: kompressorn går på max ({freq:.0f} Hz, {dm:.0f} GM)",
     ),
+    "price.ceiling_held": (
+        "{reason}, boost held: indoor {indoor:.1f} has reached the comfort band's top {ceiling:.1f}",
+        "{reason}, höjningen pausad: inomhus {indoor:.1f} °C har nått komfortbandets topp {ceiling:.1f} °C",
+    ),
     "price.guard_needs": ("{level}, guard needs {why}", "{level}, spärren kan inte avgöra: {why}"),
     "price.guard_blocked": (
         "{level}, indoor {indoor:.1f} not above {limit:.1f}",

@@ -615,6 +615,10 @@ def compute_level(
 # --------------------------------------------------------------------------
 
 
+# The boost comes back this far below the ceiling (K).
+CEILING_RELEASE = 0.2
+
+
 def compute_price(
     level: Optional[PriceLevel],
     offsets: Mapping[str, Any],
@@ -649,6 +653,44 @@ def compute_price(
             )
     reason = msg("price.level", level=term("price_level", level.level), source=term("price_source", level.reason))
     return Decision(offset, reason, True, details)
+
+
+class BoostCeiling:
+    """No price boost into a room that is warm enough already.
+
+    A boost stores cheap heat in the house, but with the room at the upper
+    edge of the comfort band (setpoint + "comfort band above") it only
+    overheats: the boost is held at 0 from there and allowed again
+    ``CEILING_RELEASE`` below. A lowering is never touched. Without a
+    usable indoor temperature the boost applies as configured.
+    One per climate system."""
+
+    def __init__(self) -> None:
+        self.held = False
+
+    def apply(
+        self,
+        decision: Decision,
+        indoor: Optional[Reading],
+        setpoint: Optional[float],
+        above: Optional[float],
+        now: datetime,
+        sensor_timeout_min: Optional[float] = None,
+    ) -> Decision:
+        set_value = to_float(setpoint)
+        if usable(indoor, now, sensor_timeout_min) is not None or set_value is None:
+            self.held = False
+            return decision
+        assert indoor is not None
+        value = float(indoor.value)
+        ceiling = round(set_value + max(0.0, to_float(above) or 0.0), 2)
+        # Rounded: 21.0 - 0.2 is not 20.8 in floats.
+        self.held = round(value - ceiling, 2) >= (-CEILING_RELEASE if self.held else 0.0)
+        if not self.held or decision.offset <= 0:
+            return decision
+        details = dict(decision.details, held_boost=decision.offset, indoor=value, boost_ceiling=ceiling)
+        reason = msg("price.ceiling_held", reason=decision.reason, indoor=value, ceiling=ceiling)
+        return Decision(0.0, reason, decision.inputs_ok, details)
 
 
 class PriceCache:

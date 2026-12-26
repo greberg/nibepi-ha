@@ -197,7 +197,8 @@
           "rmu_entity": "Skickas till pumpen som rumstemperatur från en virtuell RMU40 när brytaren 'Skicka rumstemperatur till pumpen (RMU40)' är på (av som standard). Med pumpens egen rumsgivarkorrigering på ska inomhusdelen stängas av, annars korrigeras det två gånger (se README).",
           "setpoint": "Även kostnadsoptimerarens mål för inomhustemperaturen.",
           "comfort_below": "Kostnadsoptimeraren: ingen komfortkostnad mellan börvärdet minus detta och börvärdet plus värdet nedan.",
-          "comfort_floor_below": "Under börvärdet minus detta värmer optimeraren med sin högsta förskjutning, oavsett pris."
+          "comfort_floor_below": "Under börvärdet minus detta värmer optimeraren med sin högsta förskjutning, oavsett pris.",
+          "comfort_above": "Bandets övre gräns, dit optimeraren får låta rummet nå. Prisreglerna höjer inte över den."
         }
       },
       "system_s2": {
@@ -225,7 +226,8 @@
           "rmu_entity": "Skickas till pumpen som rumstemperatur från en virtuell RMU40 när brytaren 'Skicka rumstemperatur till pumpen (RMU40)' är på (av som standard). Med pumpens egen rumsgivarkorrigering på ska inomhusdelen stängas av, annars korrigeras det två gånger (se README).",
           "setpoint": "Även kostnadsoptimerarens mål för inomhustemperaturen.",
           "comfort_below": "Kostnadsoptimeraren: ingen komfortkostnad mellan börvärdet minus detta och börvärdet plus värdet nedan.",
-          "comfort_floor_below": "Under börvärdet minus detta värmer optimeraren med sin högsta förskjutning, oavsett pris."
+          "comfort_floor_below": "Under börvärdet minus detta värmer optimeraren med sin högsta förskjutning, oavsett pris.",
+          "comfort_above": "Bandets övre gräns, dit optimeraren får låta rummet nå. Prisreglerna höjer inte över den."
         }
       },
       "house": {

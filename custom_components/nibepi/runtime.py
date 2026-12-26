@@ -77,6 +77,7 @@ from .const import (
     OPT_HW_LEGIONELLA_TEMP,
     OPT_HW_LEGIONELLA_WINDOW,
     OPT_INDOOR_ENTITY,
+    OPT_COMFORT_ABOVE,
     OPT_INDOOR_FACTOR,
     OPT_MANUAL_HOLD,
     OPT_PRICE_ENTITY,
@@ -175,6 +176,7 @@ from .logic.lease import MODE_ACTIVE, MODE_OFF, MODE_SHADOW, LeaseAction, LeaseM
 from .logic.price import (
     TIBBER_DOMAIN,
     TIBBER_SERVICE,
+    BoostCeiling,
     PriceCache,
     PriceLevel,
     compute_level,
@@ -239,6 +241,8 @@ class SystemRuntime:
     healthy: bool = True
     error: Optional[str] = None
     last_action: Optional[str] = None
+    # No price boost with the room at the top of its comfort band.
+    ceiling: BoostCeiling = field(default_factory=BoostCeiling)
     # An offset somebody set on the pump, kept for a while.
     manual: ManualOffset = field(default_factory=ManualOffset)
     # RMU40 room temperature feed (own switch, independent of mode).
@@ -1208,7 +1212,7 @@ class NibePiRuntime:
 
         def price_part() -> Decision:
             offsets = {level: self.opt(key, sys.system) for level, key in PRICE_LEVEL_OPTIONS.items()}
-            return hold_boost(self.capacity, compute_price(
+            decision = compute_price(
                 self.price_level,
                 offsets,
                 now,
@@ -1217,7 +1221,10 @@ class NibePiRuntime:
                 indoor=indoor,
                 setpoint=setpoint,
                 sensor_timeout_min=timeout,
-            ))
+            )
+            above = self.opt(OPT_COMFORT_ABOVE, sys.system)
+            decision = sys.ceiling.apply(decision, indoor, setpoint, above, now, timeout)
+            return hold_boost(self.capacity, decision)
 
         def weather_part() -> Decision:
             hours = to_float(self.opt(OPT_WEATHER_HOURS, sys.system)) or 0.0

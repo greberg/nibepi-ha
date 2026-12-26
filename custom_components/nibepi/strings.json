@@ -197,7 +197,8 @@
           "rmu_entity": "Sent to the pump as the room temperature of a virtual RMU40 when the switch 'Send room temperature to pump (RMU40)' is on (off by default). With the pump's own room sensor correction on, switch the indoor component off, or the correction is applied twice (see the README).",
           "setpoint": "Also the cost optimiser's target indoor temperature.",
           "comfort_below": "Cost optimiser: no comfort penalty between setpoint minus this and setpoint plus the value above.",
-          "comfort_floor_below": "Below the setpoint minus this the optimiser heats at its highest offset, whatever the price."
+          "comfort_floor_below": "Below the setpoint minus this the optimiser heats at its highest offset, whatever the price.",
+          "comfort_above": "Upper edge of the band the optimiser may let the room reach. The price rules do not boost above it."
         }
       },
       "system_s2": {
@@ -225,7 +226,8 @@
           "rmu_entity": "Sent to the pump as the room temperature of a virtual RMU40 when the switch 'Send room temperature to pump (RMU40)' is on (off by default). With the pump's own room sensor correction on, switch the indoor component off, or the correction is applied twice (see the README).",
           "setpoint": "Also the cost optimiser's target indoor temperature.",
           "comfort_below": "Cost optimiser: no comfort penalty between setpoint minus this and setpoint plus the value above.",
-          "comfort_floor_below": "Below the setpoint minus this the optimiser heats at its highest offset, whatever the price."
+          "comfort_floor_below": "Below the setpoint minus this the optimiser heats at its highest offset, whatever the price.",
+          "comfort_above": "Upper edge of the band the optimiser may let the room reach. The price rules do not boost above it."
         }
       },
       "house": {

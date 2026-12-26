@@ -5,8 +5,9 @@ from datetime import date, datetime, timedelta, timezone
 
 import context  # noqa: F401
 from context import utc
-from logic.inputs import PriceSlot, Reading
+from logic.inputs import Decision, PriceSlot, Reading
 from logic.price import (
+    BoostCeiling,
     PriceCache,
     PricePoint,
     apply_thresholds,
@@ -264,6 +265,47 @@ class PriceOffsetTest(unittest.TestCase):
         # Guard off: lowering regardless of indoor temperature.
         d = compute_price(self.level("EXPENSIVE"), self.OFFSETS, self.now, indoor=cold)
         self.assertEqual(d.offset, -1)
+
+
+class BoostCeilingTest(unittest.TestCase):
+    NOW = utc(2026, 12, 26, 12)
+
+    def boost(self, ceiling: BoostCeiling, t_in, offset: float = 2.0, setpoint=21.0, above=1.0, age: float = 0):
+        reading = Reading(t_in, self.NOW - timedelta(minutes=age)) if t_in is not None else None
+        return ceiling.apply(Decision(offset, "CHEAP", True, {"level": "CHEAP"}), reading, setpoint, above, self.NOW, 60)
+
+    def test_held_at_the_top_of_the_band_and_released_below(self) -> None:
+        c = BoostCeiling()
+        self.assertEqual(self.boost(c, 21.9).offset, 2.0)
+        held = self.boost(c, 22.0)
+        self.assertEqual(held.offset, 0.0)
+        self.assertTrue(held.inputs_ok)
+        self.assertEqual(held.details, {"level": "CHEAP", "held_boost": 2.0, "indoor": 22.0, "boost_ceiling": 22.0})
+        self.assertEqual(held.reason, "CHEAP, boost held: indoor 22.0 has reached the comfort band's top 22.0")
+        self.assertEqual(self.boost(c, 21.9).offset, 0.0)  # flicker
+        self.assertEqual(self.boost(c, 21.8).offset, 0.0)
+        self.assertEqual(self.boost(c, 21.7).offset, 2.0)
+        self.assertEqual(self.boost(c, 21.9).offset, 2.0)
+
+    def test_lowering_is_untouched(self) -> None:
+        c = BoostCeiling()
+        self.assertEqual(self.boost(c, 24.0, offset=-2.0).offset, -2.0)
+        self.assertEqual(self.boost(c, 24.0, offset=0.0).reason, "CHEAP")
+
+    def test_away_uses_the_lowered_setpoint(self) -> None:
+        self.assertEqual(self.boost(BoostCeiling(), 20.5, setpoint=18.0).offset, 0.0)
+
+    def test_no_band_above(self) -> None:
+        self.assertEqual(self.boost(BoostCeiling(), 21.0, above=0).offset, 0.0)
+        self.assertEqual(self.boost(BoostCeiling(), 20.9, above=None).offset, 2.0)
+
+    def test_without_an_indoor_temperature_the_boost_applies(self) -> None:
+        c = BoostCeiling()
+        self.boost(c, 23.0)
+        self.assertEqual(self.boost(c, None).offset, 2.0)
+        self.assertFalse(c.held)
+        self.assertEqual(self.boost(c, 23.0, age=120).offset, 2.0)
+        self.assertEqual(self.boost(c, 23.0, setpoint=None).offset, 2.0)
 
 
 class CacheTest(unittest.TestCase):
