@@ -663,6 +663,7 @@ class NibePiPlanCard extends NibePiCard {
     const height = width < 420 ? 200 : 220;
     const chart = planChart({
       rows: a.plan_24h,
+      planEnd: a.plan_end,
       levels: this.st("price_level")?.attributes?.levels,
       comfort: a.comfort,
       now,

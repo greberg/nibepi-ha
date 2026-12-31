@@ -298,6 +298,9 @@ def fit_system(
     else:
         loop = {"ok": False, "reason": "the heat meter is shared by the climate systems", "hours": 0}
     max_heat = fit_max_heat(rows) if single_system else dict(loop)
+    if emitter.get("ok") and curve_fit.ok:
+        limit = float(max_heat["average_kw"]) if max_heat.get("ok") else None
+        emitter["plan"] = fit_plan_emitter(rows, system, curve_fit.curve, limit, float(emitter["value"]))
     c = curve_fit.curve
     return {
         "house": house_fit_dict(fit),
@@ -479,6 +482,54 @@ def fit_max_heat(rows: Mapping[int, Mapping[str, float]]) -> Dict[str, Any]:
         return dict(out, ok=False, reason="no heat measured at full speed")
     return dict(out, ok=True, reason="ok", kw=round(kw, 2), hw_share=round(share, 3),
                 average_kw=round(kw * (1.0 - share), 2))
+
+
+PLAN_EMITTER_DAYS = 14  # as ``check_neutral``'s, where the curve's drive factor comes from
+PLAN_EMITTER_HOURS = 96
+PLAN_EMITTER_RANGE = (0.7, 1.6)  # plausible against the slab's own fit
+
+
+def fit_plan_emitter(
+    rows: Mapping[int, Mapping[str, float]], system: str, curve: HeatCurve, max_heat_kw: Optional[float], fitted: float
+) -> Dict[str, Any]:
+    """The emitter conductance that makes the *planner's* heat add up.
+
+    ``fit_emitter`` relates the heat to the slab BT2 really gave. The
+    planner uses the curve instead, scaled by the ``drive`` factor for the
+    pauses it does not model. With a factor of 0.85 it planned 15 % less
+    lift at the same conductance, and so too little heat and electricity:
+    the days cost 30-60 % more than planned (31 Dec). Here the planner's
+    heat, ``min(max_heat, K x (curve supply - indoor))`` at the logged
+    offsets, is made equal to the heat meter's over the last days, hot
+    water hours and compressor stops included.
+    """
+    offset, t_in = column("offset", system), column("t_in", system)
+    since = max(rows, default=0) - PLAN_EMITTER_DAYS * 86400
+    lifts: List[float] = []
+    heat = 0.0
+    for hour, v in hourly(rows, ["heat_kwh", "t_out", offset, t_in]):
+        if hour < since:
+            continue
+        lifts.append(max(0.0, curve.supply(v["t_out"], v[offset]) - v[t_in]))
+        heat += v["heat_kwh"]
+    out: Dict[str, Any] = {"hours": len(lifts)}
+    if len(lifts) < PLAN_EMITTER_HOURS:
+        return dict(out, ok=False, reason="too few hours (%d)" % len(lifts))
+    cap = max_heat_kw if max_heat_kw is not None else float("inf")
+    low, high = (fitted * f for f in PLAN_EMITTER_RANGE)
+
+    def planned(k: float) -> float:
+        return sum(min(cap, k * lift) for lift in lifts)
+
+    if not planned(low) <= heat <= planned(high):
+        return dict(out, ok=False, reason="the planned heat cannot match the heat meter")
+    for _ in range(40):
+        mid = 0.5 * (low + high)
+        if planned(mid) < heat:
+            low = mid
+        else:
+            high = mid
+    return dict(out, ok=True, reason="ok", value=round(0.5 * (low + high), 4))
 
 
 METER_HEAT_PUMP = "heat_pump"
@@ -697,7 +748,9 @@ def models_for(setup: SystemSetup, fits: Optional[Mapping[str, Any]]) -> Models:
     energy = prior.energy_model()
     emitter = data.get("emitter")
     if isinstance(emitter, Mapping) and emitter.get("ok"):
-        energy = replace(energy, emitter_kw_per_k=float(emitter["value"]))
+        plan = emitter.get("plan")
+        value = plan["value"] if isinstance(plan, Mapping) and plan.get("ok") else emitter["value"]
+        energy = replace(energy, emitter_kw_per_k=float(value))
         # Only with the emitter fitted on the same meter: then a meter that
         # reads low is low in both and the limit still binds where it should.
         limit = data.get("max_heat")

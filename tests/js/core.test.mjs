@@ -227,6 +227,10 @@ test("plan chart empty states", () => {
   assert.equal(planChart({ rows: undefined, now: NOW }).empty, true);
   // A plan that ended before now.
   assert.equal(planChart({ rows: [["", 1, 20, iso(NOW + 30 * H)]], now: NOW, hours: 24 }).empty, true);
+  // The line stops where the plan does (no prices for tomorrow yet).
+  const short = planChart({ rows: [["", 1, 21, iso(NOW)]], planEnd: iso(NOW + 12 * H), now: NOW, hours: 24 });
+  const seg = short.segments[0];
+  assert.ok(Math.abs(seg.x + seg.w - (short.plot.x0 + short.plot.x1) / 2) < 0.2);
   // Without a comfort band or indoor predictions the chart still draws.
   const chart = planChart({ rows: [["", 1, null, iso(NOW)]], now: NOW });
   assert.equal(chart.empty, false);

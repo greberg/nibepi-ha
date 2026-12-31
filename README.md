@@ -622,7 +622,9 @@ BT3 and the BT2-only fit the one that predicts the indoor temperature
 better is kept),
 the heat curve (bias, slope, offset gain from BT1, offset and BT2), the
 emitter conductance from the heat meter (one climate system only; the
-meter is shared), the floor loop's water flow from the heat meter and
+meter is shared) and from it the one the plans use (`emitter_fit.plan`:
+the planned heat at the logged offsets equals the heat meter's over the
+last 14 days), the floor loop's water flow from the heat meter and
 BT2 − BT3 (a check of the slab's coasting time), the compressor's efficiency (Carnot fraction, from the
 heat meter and the heat pump meter, or the compressor power with a
 whole-house meter) and, with a whole-house meter, the heat pump's share

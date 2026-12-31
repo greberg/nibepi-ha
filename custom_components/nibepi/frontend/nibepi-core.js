@@ -378,13 +378,15 @@ const r1 = (v) => Math.round(v * 10) / 10;
  * height}. Returns {empty} when no step of the plan is in the window; else
  * the paths, bands, ticks and one hover segment per step.
  */
-export function planChart({ rows, levels, comfort, now, hours = 24, width = 600, height = 220, loc, clock = (time) => formatClock(time, loc) }) {
+export function planChart({ rows, planEnd, levels, comfort, now, hours = 24, width = 600, height = 220, loc, clock = (time) => formatClock(time, loc) }) {
   const start = now;
   const end = now + hours * 3600000;
   const points = planPoints(rows, now);
+  // The last step ends with the plan (the known prices), not with the chart.
+  const lastEnd = parseTime(planEnd) ?? end;
   const steps = [];
   points.forEach((p, i) => {
-    const stepEnd = i + 1 < points.length ? points[i + 1].t : end;
+    const stepEnd = i + 1 < points.length ? points[i + 1].t : lastEnd;
     const s = Math.max(p.t, start);
     const e = Math.min(stepEnd, end);
     if (e > s) steps.push({ start: s, end: e, offset: p.offset, tin: p.tin, lower: p.lower, upper: p.upper });

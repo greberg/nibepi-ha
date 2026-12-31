@@ -668,6 +668,8 @@ class OptimiserPlanSensor(_SystemSensor):
                 "summary": result.summary,
                 "explanation": [b.text for b in result.blocks if b.start < horizon][:MAX_BLOCKS],
                 "plan_24h": rows,
+                # The known prices end here, and the plan with them.
+                "plan_end": _iso(plan.plan.steps[-1].end) if plan.plan.steps else None,
             }
         )
         return self.localised(attrs)

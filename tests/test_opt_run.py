@@ -111,7 +111,7 @@ class FitAllTest(unittest.TestCase):
         models = models_for(SystemSetup("s1", PROFILE, 9), self.fits)
         self.assertTrue(models.fit.ok)
         self.assertAlmostEqual(models.energy.carnot_eta, self.fits["eta"]["value"])
-        self.assertAlmostEqual(models.energy.emitter_kw_per_k, self.fits["systems"]["s1"]["emitter"]["value"])
+        self.assertAlmostEqual(models.energy.emitter_kw_per_k, self.fits["systems"]["s1"]["emitter"]["plan"]["value"])
         summary = models_summary(models)
         self.assertAlmostEqual(summary["capacity_kwh_per_k"], CAPACITY, delta=0.25 * CAPACITY)
         self.assertGreater(summary["heat_loss_w_per_k"], 0)
